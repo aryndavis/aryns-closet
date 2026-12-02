@@ -233,7 +233,7 @@ export default function AddOutfit() {
             <h2 className="section-title">
               {drafts.length ? `Found ${drafts.length} ${drafts.length === 1 ? 'piece' : 'pieces'}` : 'No pieces to add'}
             </h2>
-            {drafts.length > 0 && <p className="hint">Fix anything the scanner got wrong. It can mix up jackets and tops, and a jacket over a shirt counts as one piece, so double-check those!</p>}
+            {drafts.length > 0 && <p className="hint">Fix anything the scanner got wrong. Double-check jackets and tops, especially layers!</p>}
             <ul className="draft-list">
               {drafts.map((draft, i) => {
                 const sameCategory = items.filter((item) => item.category === draft.category)

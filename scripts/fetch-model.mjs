@@ -1,6 +1,6 @@
 // Prepares the on-device clothing scanner. Runs automatically before `npm run dev` and `npm run build`.
-// 1. Downloads each model (clothes segmentation, and CLIP for jacket-or-top) from Hugging Face at a pinned revision
-//    and checks each file's SHA-256.
+// 1. Downloads each model at a pinned revision and checks each file's SHA-256. Files come from Hugging Face, or from
+//    the model's `source` when it's a conversion hosted elsewhere (see README: How the clothing scanner works).
 // 2. Copies the ONNX Runtime WebAssembly files from node_modules, so nothing is loaded from a CDN at runtime.
 // The models, revisions, and hashes live in src/vision/model.json, which the scanner reads too.
 // Files go under public/models/<revision>/ so a new revision never collides with a browser's cached copy.
@@ -31,10 +31,11 @@ async function hasValidFile(path, expected) {
   }
 }
 
-for (const { model: MODEL, revision: REVISION, files: FILES } of MODELS) for (const [file, expected] of Object.entries(FILES)) {
+for (const { model: MODEL, revision: REVISION, source: SOURCE, files: FILES } of MODELS) for (const [file, expected] of Object.entries(FILES)) {
   const target = join(modelsDir, REVISION, MODEL, file)
   if (await hasValidFile(target, expected)) continue
-  const url = `https://huggingface.co/${MODEL}/resolve/${REVISION}/${file}`
+  // A release asset can't contain "/", so a hosted copy's files are named by their path with "/" as "--".
+  const url = SOURCE ? `${SOURCE}${file.replaceAll('/', '--')}` : `https://huggingface.co/${MODEL}/resolve/${REVISION}/${file}`
   process.stdout.write(`Downloading ${MODEL}/${file}… `)
   // Give up on a stalled download instead of hanging `npm run dev` / `npm run build` forever.
   const response = await fetch(url, { signal: AbortSignal.timeout(10 * 60 * 1000) })

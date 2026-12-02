@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EDGE_TOLERANCE, assessItems, cleanMask, measure } from './masks'
+import { EDGE_TOLERANCE, assessItems, attachParts, cleanMask, measure } from './masks'
 
 // A 100×100 photo: 10,000 pixels, so 1 pixel = 0.0001 of the photo.
 const W = 100
@@ -17,7 +17,7 @@ const masks = (entries: Record<string, Uint8Array>) => new Map(Object.entries(en
 describe('assessItems: the happy path', () => {
   it('catalogs a fully visible item with its area and bounding box', () => {
     // Arrange: a top well inside the frame
-    const labels = masks({ 'Upper-clothes': rects([20, 20, 59, 59]) })
+    const labels = masks({ 'top, t-shirt, sweatshirt': rects([20, 20, 59, 59]) })
 
     // Act
     const { visible, rejections } = assessItems(labels, W, H)
@@ -31,8 +31,8 @@ describe('assessItems: the happy path', () => {
     expect(visible[0].box).toEqual({ minX: 20, minY: 20, maxX: 59, maxY: 59 })
   })
 
-  it('counts left and right shoes as one pair', () => {
-    const labels = masks({ Pants: rects([40, 40, 60, 80]), 'Left-shoe': rects([38, 84, 46, 90]), 'Right-shoe': rects([54, 84, 62, 90]) })
+  it('counts both shoes as one pair', () => {
+    const labels = masks({ pants: rects([40, 40, 60, 80]), shoe: rects([38, 84, 46, 90], [54, 84, 62, 90]) })
     const { visible } = assessItems(labels, W, H)
     expect(visible.map((v) => v.group.kind)).toEqual(['pants', 'shoes'])
   })
@@ -40,30 +40,30 @@ describe('assessItems: the happy path', () => {
 
 describe('assessItems: items that are not visible enough', () => {
   it('rejects an item cut off at the bottom of the photo', () => {
-    const { visible, rejections } = assessItems(masks({ Pants: rects([30, 50, 70, 99]) }), W, H)
+    const { visible, rejections } = assessItems(masks({ pants: rects([30, 50, 70, 99]) }), W, H)
     expect(visible).toEqual([])
     expect(rejections).toEqual([{ kind: 'pants', reason: 'cut off at the bottom of the photo' }])
   })
 
   it('names every side an item is cut off on', () => {
-    const { rejections } = assessItems(masks({ Dress: rects([0, 0, 40, 60]) }), W, H)
+    const { rejections } = assessItems(masks({ dress: rects([0, 0, 40, 60]) }), W, H)
     expect(rejections).toEqual([{ kind: 'dress', reason: 'cut off at the top and left of the photo' }])
   })
 
   it('rejects an item that is too small or mostly hidden, but larger than noise', () => {
     // A hat needs 0.3% of the photo; this one is 0.2% (20 px).
-    const { visible, rejections } = assessItems(masks({ Hat: rects([40, 10, 44, 13]) }), W, H)
+    const { visible, rejections } = assessItems(masks({ hat: rects([40, 10, 44, 13]) }), W, H)
     expect(visible).toEqual([])
     expect(rejections).toEqual([{ kind: 'hat', reason: 'too small or mostly hidden in the photo' }])
   })
 
   it('ignores model noise without an error popup', () => {
     // 4 px is under the 0.08% noise floor (8 px).
-    expect(assessItems(masks({ Belt: rects([50, 50, 51, 51]) }), W, H)).toEqual({ visible: [], rejections: [] })
+    expect(assessItems(masks({ belt: rects([50, 50, 51, 51]) }), W, H)).toEqual({ visible: [], rejections: [] })
   })
 
   it('skips "shoes" when the legs run off the bottom (the feet are not in frame)', () => {
-    const labels = masks({ Pants: rects([30, 40, 70, 99]), 'Left-shoe': rects([10, 60, 18, 66]) })
+    const labels = masks({ pants: rects([30, 40, 70, 99]), shoe: rects([10, 60, 18, 66]) })
     const { visible, rejections } = assessItems(labels, W, H)
     expect(visible).toEqual([])
     expect(rejections.map((r) => r.kind)).toEqual(['pants']) // no shoe popup
@@ -82,7 +82,7 @@ describe('assessItems: edge boundaries', () => {
     expect(EDGE_TOLERANCE).toBe(12)
 
     // Act
-    const { rejections } = assessItems(masks({ Bag: bag }), W, H)
+    const { rejections } = assessItems(masks({ 'bag, wallet': bag }), W, H)
 
     // Assert
     expect(rejections.length > 0).toBe(cutOff)
@@ -94,7 +94,7 @@ describe('assessItems: edge boundaries', () => {
   })
 
   it('handles a 1×1 photo', () => {
-    expect(() => assessItems(new Map([['Upper-clothes', new Uint8Array([1])]]), 1, 1)).not.toThrow()
+    expect(() => assessItems(new Map([['top, t-shirt, sweatshirt', new Uint8Array([1])]]), 1, 1)).not.toThrow()
   })
 })
 
@@ -120,5 +120,37 @@ describe('cleanMask', () => {
   it('does not overflow the stack on a very noisy mask', () => {
     const noisy = new Uint8Array(W * H).map((_, i) => ((i % W) + Math.floor(i / W)) % 2)
     expect(() => cleanMask(noisy, W, H)).not.toThrow()
+  })
+})
+
+describe('layers and parts', () => {
+  it('finds a jacket and the shirt under it as two pieces', () => {
+    // An open jacket: two side panels with the shirt showing between them.
+    const labels = masks({ jacket: rects([20, 20, 34, 60], [66, 20, 80, 60]), 'shirt, blouse': rects([35, 20, 65, 60]) })
+    const { visible } = assessItems(labels, W, H)
+    expect(visible.map((v) => [v.group.kind, v.group.category])).toEqual([
+      ['top', 'top'],
+      ['jacket', 'jacket'],
+    ])
+  })
+
+  it('gives the sleeves to the jacket when there is one, even where they touch the shirt', () => {
+    const sleeve = rects([10, 20, 19, 50])
+    const joined = attachParts(masks({ jacket: rects([30, 20, 34, 60]), 'shirt, blouse': rects([20, 20, 29, 60]), sleeve }), W, H)
+    expect(joined.has('sleeve')).toBe(false)
+    expect(joined.get('jacket')![30 * W + 15]).toBe(1)
+    expect(joined.get('shirt, blouse')![30 * W + 15]).toBe(0)
+  })
+
+  it('gives the sleeves to the top when there is no jacket', () => {
+    const joined = attachParts(masks({ 'top, t-shirt, sweatshirt': rects([20, 20, 59, 59]), sleeve: rects([10, 20, 19, 40]) }), W, H)
+    expect(joined.get('top, t-shirt, sweatshirt')![30 * W + 15]).toBe(1)
+  })
+
+  it('joins small parts to the piece they touch, and drops parts that touch nothing', () => {
+    const joined = attachParts(masks({ pants: rects([30, 50, 70, 90]), pocket: rects([40, 46, 45, 49], [5, 5, 8, 8]) }), W, H)
+    expect(joined.get('pants')![47 * W + 42]).toBe(1)
+    expect(joined.get('pants')![6 * W + 6]).toBe(0)
+    expect([...joined.keys()]).toEqual(['pants'])
   })
 })
