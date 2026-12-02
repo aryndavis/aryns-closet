@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import OwnerOnly from './components/OwnerOnly'
 import { CraftDesk, Icon, Paper } from './components/Scrapbook'
+import Changelog from './pages/Changelog'
 import Closet from './pages/Closet'
 import ItemPage from './pages/ItemPage'
 import Login from './pages/Login'
@@ -64,6 +65,7 @@ function Gate() {
         <Route path="closet" element={<Closet />} />
         <Route path="item/:id" element={<ItemPage />} />
         <Route path="shuffle" element={<Shuffle />} />
+        <Route path="changelog" element={<Changelog />} />
         <Route path="signin" element={<SignIn />} />
         <Route path="*" element={<NotFound />} />
       </Route>

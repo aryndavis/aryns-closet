@@ -45,6 +45,7 @@ export default function Layout() {
                 Closet <span className="count">{items.length}</span>
               </NavLink>
               <NavLink to="/shuffle">Shuffle</NavLink>
+              <NavLink to="/changelog">Changelog</NavLink>
             </nav>
             {canEdit ? (
               <Link to="/add" className="cta-button">

@@ -261,6 +261,18 @@ textarea:focus-visible {
   margin-right: auto;
 }
 
+/* Wide screens: the logo and the add button share the top row, and the tabs get a row of their own below. */
+@media (min-width: 900px) {
+  .site-header .main-nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .site-header .cta-button,
+  .site-header .sign-in-link {
+    margin-left: auto;
+  }
+}
+
 .site-footer {
   width: fit-content;
   margin: 0 auto 30px;
@@ -1657,4 +1669,33 @@ main,
   justify-self: end;
   color: var(--hot-deep);
   font: 1.5rem/1 var(--hand);
+}
+
+/* Changelog: notebook pages, newest first. */
+.changelog {
+  display: grid;
+  gap: 34px;
+  max-width: 680px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.change-title {
+  margin: 0 0 4px;
+  font: 1.3rem/28px var(--display);
+  color: var(--hot-deep);
+}
+
+.changelog p {
+  margin: 0;
+  line-height: 28px;
+}
+
+/* One word, so it stays on one line on phones. */
+.changelog-page .page-title {
+  font-size: clamp(1.5rem, 6.5vw, 3rem);
+}
+.changelog-page .ransom {
+  flex-wrap: nowrap;
 }
