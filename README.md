@@ -76,16 +76,19 @@ Never put the secret / `service_role` key in this app or repo.
 
 ## How the clothing scanner works
 
-- **Model:** [`Xenova/segformer_b0_clothes`](https://huggingface.co/Xenova/segformer_b0_clothes), an ONNX conversion of [`mattmdjaga/segformer_b0_clothes`](https://huggingface.co/mattmdjaga/segformer_b0_clothes). It runs in a Web Worker with ONNX Runtime Web (WebAssembly, CPU).
+- **Models:** both run in a Web Worker with ONNX Runtime Web (WebAssembly, CPU), and both are served by this site.
+  - [`Xenova/segformer_b0_clothes`](https://huggingface.co/Xenova/segformer_b0_clothes), an ONNX conversion of [`mattmdjaga/segformer_b0_clothes`](https://huggingface.co/mattmdjaga/segformer_b0_clothes), finds the clothes.
+  - [`Xenova/clip-vit-base-patch32`](https://huggingface.co/Xenova/clip-vit-base-patch32) (OpenAI CLIP, MIT license), image half only, tells jackets from tops. It's a 64 MB download the first time a scan finds a top, then cached.
 - **Privacy:** photos are never sent anywhere for analysis.
 - **How it works:**
   - The model labels every pixel (upper clothes, pants, skirt, dress, shoes, hat, bag, scarf, belt, sunglasses…).
   - Labels are grouped into closet categories, and stray specks are removed.
+  - Each top is cut out on white and compared with short descriptions of jackets and tops ([`src/vision/topOrJacket.ts`](src/vision/topOrJacket.ts)). It becomes a jacket only with a clear majority (60%); otherwise it stays a top. The descriptions are turned into numbers ahead of time by `node scripts/top-or-jacket-prompts.mjs`, so the app never ships CLIP's text half. On 33 test photos it was right 28 times.
   - Each piece is checked: anything that touches the photo's edge is "cut off", and anything below a minimum size is "too small or mostly hidden".
   - Shoes are ignored when the legs run off the bottom of the photo, since the model sometimes mistakes bags or cameras for shoes.
 - **Color:** the main color comes from the item's pixels, ignoring shadows, and is matched to a friendly name.
 - **Tuning:** thresholds live at the top of [`src/vision/worker.ts`](src/vision/worker.ts).
-- **Limits:** the model can't distinguish a jacket from a top and may merge layered tops, so the review step lets you fix that. It works best on clear, full-length photos.
+- **Limits:** a jacket worn over a shirt is still one piece (the clothes model has a single label for everything on the upper body), and jackets and tops sometimes get mixed up, so the review step lets you fix both. It works best on clear, full-length photos. A model trained to split layers is planned in [issue #16](https://github.com/aryndavis/aryns-closet/issues/16).
 - **License:** the model's license is listed as “other” on Hugging Face. Check its terms if this project is ever used beyond personal use.
 
 ## Deploy on Netlify

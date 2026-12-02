@@ -1,19 +1,34 @@
 /// <reference lib="webworker" />
 // Runs the clothing scanner off the main thread so the page stays responsive.
-import { env, pipeline, RawImage, type ImageSegmentationPipeline } from '@huggingface/transformers'
+import {
+  AutoProcessor,
+  CLIPVisionModelWithProjection,
+  env,
+  pipeline,
+  RawImage,
+  type ImageSegmentationPipeline,
+  type PreTrainedModel,
+  type Processor,
+} from '@huggingface/transformers'
 import { colorName, dominantColor, toHex } from './colors'
 import { assessItems, type Box } from './masks'
 import modelConfig from './model.json'
 import type { Detection, ScanMessage, WorkerRequest } from './protocol'
+import { isJacket } from './topOrJacket'
 
-const MODEL = modelConfig.model
 const base = import.meta.env.BASE_URL
-// Files live under the pinned revision (see scripts/fetch-model.mjs), so the library's browser cache,
-// which is keyed by URL, can never serve an old revision's model after an update.
-const modelsRoot = `${base}models/${modelConfig.revision}/`
-const modelDir = `${modelsRoot}${MODEL}/`
-/** The only model files that exist (downloaded and checksummed by scripts/fetch-model.mjs). */
-const MODEL_FILES = new Set(Object.keys(modelConfig.files))
+const modelsRoot = `${base}models/`
+const modelId = (role: string) => modelConfig.models.find((m) => m.role === role)!.model
+/**
+ * The only model files that exist (downloaded and checksummed by scripts/fetch-model.mjs): where the library asks
+ * for each, and where it really is. Files live under their pinned revision, so the library's browser cache, which
+ * is keyed by URL, can never serve an old revision's model after an update.
+ */
+const MODEL_FILES = new Map<string, string>(
+  modelConfig.models.flatMap(({ model, revision, files }) =>
+    Object.keys(files).map((file) => [`${modelsRoot}${model}/${file}`, `${modelsRoot}${revision}/${model}/${file}`] as const),
+  ),
+)
 
 // Everything is served by this app; never fetch models or code from elsewhere.
 env.allowRemoteModels = false
@@ -26,8 +41,8 @@ env.useWasmCache = false
 // files are fetched and everything else is a 404 without touching the network.
 env.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : String(input), self.location.origin)
-  const known = url.origin === self.location.origin && url.pathname.startsWith(modelDir) && MODEL_FILES.has(url.pathname.slice(modelDir.length))
-  return known ? fetch(url, init) : Promise.resolve(new Response(null, { status: 404 }))
+  const real = url.origin === self.location.origin ? MODEL_FILES.get(decodeURIComponent(url.pathname)) : undefined
+  return real ? fetch(new URL(real, self.location.origin), init) : Promise.resolve(new Response(null, { status: 404 }))
 }
 const wasm = env.backends.onnx.wasm!
 // Full URLs (with the origin) on purpose: Vite's dev server rewrites root-relative dynamic imports
@@ -45,16 +60,15 @@ let segmenter: Promise<ImageSegmentationPipeline> | null = null
 /** Scans waiting for the model to load; each one is sent the download progress. */
 const waitingForModel = new Set<number>()
 
+/** Sends download progress to every scan that's waiting. */
+const reportProgress = (event: { status: string; progress?: number }) => {
+  // 'progress_total' covers all model files; per-file 'progress' events restart at 0 for each file.
+  if (event.status !== 'progress_total') return
+  for (const waiting of waitingForModel) post({ id: waiting, type: 'progress', stage: 'loading-model', percent: event.progress ?? null })
+}
+
 const createPipeline = () =>
-  pipeline('image-segmentation', MODEL, {
-    device: 'wasm',
-    dtype: 'fp32',
-    progress_callback: (event: { status: string; progress?: number }) => {
-      // 'progress_total' covers all model files; per-file 'progress' events restart at 0 for each file.
-      if (event.status !== 'progress_total') return
-      for (const waiting of waitingForModel) post({ id: waiting, type: 'progress', stage: 'loading-model', percent: event.progress ?? null })
-    },
-  }) as Promise<ImageSegmentationPipeline>
+  pipeline('image-segmentation', modelId('clothes'), { device: 'wasm', dtype: 'fp32', progress_callback: reportProgress }) as Promise<ImageSegmentationPipeline>
 
 async function loadModel(id: number) {
   segmenter ??= createPipeline()
@@ -78,6 +92,52 @@ async function loadModel(id: number) {
 }
 
 const post = (message: ScanMessage) => self.postMessage(message)
+
+/**
+ * CLIP's image half, for telling jackets from tops. Loaded the first time a scan finds a top. If it can't load,
+ * tops simply stay tops (the review step can still change them), and the next scan tries again.
+ */
+let topOrJacket: Promise<{ processor: Processor; model: PreTrainedModel }> | null = null
+
+async function loadTopOrJacket(id: number) {
+  topOrJacket ??= Promise.all([
+    AutoProcessor.from_pretrained(modelId('top-or-jacket')),
+    CLIPVisionModelWithProjection.from_pretrained(modelId('top-or-jacket'), { device: 'wasm', dtype: 'q4', progress_callback: reportProgress }),
+  ])
+    .then(([processor, model]) => ({ processor, model }))
+    .catch((error: unknown) => {
+      topOrJacket = null
+      throw error
+    })
+  waitingForModel.add(id)
+  try {
+    return await topOrJacket
+  } finally {
+    waitingForModel.delete(id)
+  }
+}
+
+/** Whether a found top is a jacket: its pixels alone, on white, cropped to its box, compared by CLIP. */
+async function looksLikeJacket(id: number, pixels: ImageData, mask: Uint8Array, box: Box) {
+  try {
+    const { processor, model } = await loadTopOrJacket(id)
+    const bw = box.maxX - box.minX + 1
+    const bh = box.maxY - box.minY + 1
+    const rgb = new Uint8ClampedArray(bw * bh * 3).fill(255)
+    for (let y = 0; y < bh; y++) {
+      for (let x = 0; x < bw; x++) {
+        const from = (y + box.minY) * pixels.width + (x + box.minX)
+        if (!mask[from]) continue
+        rgb.set(pixels.data.subarray(from * 4, from * 4 + 3), (y * bw + x) * 3)
+      }
+    }
+    const { image_embeds } = await model(await processor(new RawImage(rgb, bw, bh, 3)))
+    return isJacket(image_embeds.data as Float32Array)
+  } catch (error) {
+    console.warn('Could not check for a jacket; keeping it as a top.', error)
+    return false
+  }
+}
 
 /** Scans the page no longer wants (a new photo was picked, or the page closed). */
 const cancelled = new Set<number>()
@@ -159,11 +219,12 @@ async function scan(id: number, image: ImageBitmap) {
       if (seen++ % step === 0) samples.push([pixels.data[i * 4], pixels.data[i * 4 + 1], pixels.data[i * 4 + 2]])
     }
     const color = dominantColor(samples)
+    const jacket = group.category === 'top' && (await looksLikeJacket(id, pixels, mask, box))
     stopIfCancelled(id)
 
     detections.push({
-      category: group.category,
-      kind: group.kind,
+      category: jacket ? 'jacket' : group.category,
+      kind: jacket ? 'jacket' : group.kind,
       cutout: await makeCutout(image, mask, w, h, box),
       colorHex: toHex(color),
       colorName: colorName(color),
