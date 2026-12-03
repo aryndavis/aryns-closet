@@ -153,4 +153,33 @@ describe('layers and parts', () => {
     expect(joined.get('pants')![6 * W + 6]).toBe(0)
     expect([...joined.keys()]).toEqual(['pants'])
   })
+
+  it('never gives sleeves to a jacket they don’t touch (a stray speck labeled jacket)', () => {
+    const joined = attachParts(masks({ 'top, t-shirt, sweatshirt': rects([20, 20, 59, 59]), jacket: rects([90, 90, 91, 91]), sleeve: rects([10, 20, 19, 40]) }), W, H)
+    expect(joined.get('top, t-shirt, sweatshirt')![30 * W + 15]).toBe(1)
+    expect(joined.get('jacket')![30 * W + 15]).toBe(0)
+  })
+
+  it('keeps a shirt’s sleeves with the shirt under a vest', () => {
+    const joined = attachParts(masks({ vest: rects([30, 20, 50, 60]), 'shirt, blouse': rects([20, 20, 29, 60]), sleeve: rects([10, 20, 19, 40]) }), W, H)
+    expect(joined.get('shirt, blouse')![30 * W + 15]).toBe(1)
+    expect(joined.get('vest')![30 * W + 15]).toBe(0)
+  })
+
+  it('drops a sleeve that touches nothing, even with a jacket in the photo', () => {
+    const joined = attachParts(masks({ jacket: rects([40, 20, 60, 60]), sleeve: rects([5, 5, 10, 15]) }), W, H)
+    expect(joined.get('jacket')![10 * W + 7]).toBe(0)
+  })
+})
+
+describe('shoes with shorts', () => {
+  it('skips "shoes" level with the shorts when the legs are cut off (a bag at the hip)', () => {
+    const labels = masks({ shorts: rects([35, 50, 65, 70]), shoe: rects([70, 55, 80, 62]) })
+    expect(assessItems(labels, W, H).visible.map((v) => v.group.kind)).toEqual(['shorts'])
+  })
+
+  it('keeps shoes below the shorts', () => {
+    const labels = masks({ shorts: rects([35, 40, 65, 55]), shoe: rects([38, 88, 46, 94], [54, 88, 62, 94]) })
+    expect(assessItems(labels, W, H).visible.map((v) => v.group.kind)).toEqual(['shorts', 'shoes'])
+  })
 })

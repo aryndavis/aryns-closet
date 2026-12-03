@@ -89,6 +89,28 @@ describe.each(implementations)('%s', (_name, makeStore) => {
     expect(data.links.filter((l) => l.outfitId === outfit.id)).toHaveLength(3)
   })
 
+  // TEMPORARY (rescan)
+  it('changes nothing when a rescan can’t be saved (a piece that no longer exists)', async () => {
+    const { outfit, items } = await store.saveOutfit(outfitInput())
+    const before = await store.load()
+
+    await expect(
+      store.rescanOutfit({
+        outfitId: outfit.id,
+        updates: [
+          { itemId: items[0].id, category: 'top', name: 'white tee', colorHex: '#ffffff', colorName: 'white', cutout: png() },
+          { itemId: 'gone', category: 'top', name: 'ghost', colorHex: '#000000', colorName: 'black', cutout: png() },
+        ],
+        newItems: [{ category: 'jacket', name: 'letterman', colorHex: '#1f2a44', colorName: 'navy', cutout: png() }],
+      }),
+    ).rejects.toThrow()
+
+    const after = await store.load()
+    expect(after.items).toEqual(before.items)
+    expect(after.links).toEqual(before.links)
+    expect((await store.imageUrls([items[0].cutoutPath!])).size).toBe(1)
+  })
+
   it('tags pieces that are already in the closet instead of duplicating them', async () => {
     const first = await store.saveOutfit(outfitInput())
     const jacket = first.items[0]
