@@ -1,6 +1,7 @@
 // Prepares the on-device clothing scanner. Runs automatically before `npm run dev` and `npm run build`.
 // 1. Downloads each model at a pinned revision and checks each file's SHA-256. Files come from Hugging Face, or from
 //    the model's `source` when it's a conversion hosted elsewhere (see README: How the clothing scanner works).
+//    Each model's license is copied next to its files, so every copy the site serves comes with it.
 // 2. Copies the ONNX Runtime WebAssembly files from node_modules, so nothing is loaded from a CDN at runtime.
 // The models, revisions, and hashes live in src/vision/model.json, which the scanner reads too.
 // Files go under public/models/<revision>/ so a new revision never collides with a browser's cached copy.
@@ -45,6 +46,10 @@ for (const { model: MODEL, revision: REVISION, source: SOURCE, files: FILES } of
   await mkdir(dirname(target), { recursive: true })
   await writeFile(target, buffer)
   console.log(`ok (${(buffer.length / 1e6).toFixed(1)} MB)`)
+}
+
+for (const { model: MODEL, revision: REVISION, license: LICENSE } of MODELS) {
+  if (LICENSE) await copyFile(join(root, LICENSE), join(modelsDir, REVISION, MODEL, 'LICENSE.txt'))
 }
 
 await mkdir(join(root, 'public/ort'), { recursive: true })

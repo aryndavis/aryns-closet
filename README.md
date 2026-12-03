@@ -76,20 +76,20 @@ Never put the secret / `service_role` key in this app or repo.
 
 ## How the clothing scanner works
 
-- **Models:** both run in a Web Worker with ONNX Runtime Web (WebAssembly, CPU), and both are served by this site.
-  - [`Xenova/segformer_b0_clothes`](https://huggingface.co/Xenova/segformer_b0_clothes), an ONNX conversion of [`mattmdjaga/segformer_b0_clothes`](https://huggingface.co/mattmdjaga/segformer_b0_clothes), finds the clothes.
-  - [`Xenova/clip-vit-base-patch32`](https://huggingface.co/Xenova/clip-vit-base-patch32) (OpenAI CLIP, MIT license), image half only, tells jackets from tops. It's a 64 MB download the first time a scan finds a top, then cached.
+- **Model:** [`sayeed99/segformer-b3-fashion`](https://huggingface.co/sayeed99/segformer-b3-fashion), a SegFormer-B3 fine-tuned on Fashionpedia-based data, which labels jackets, coats, cardigans, shirts, tees and sweaters separately. It runs in a Web Worker with ONNX Runtime Web (WebAssembly, CPU), served by this site.
+  - **Conversion:** exported to ONNX with Hugging Face Optimum, then its MatMul weights were quantized to 8 bits with ONNX Runtime (190 MB → 91 MB). The files are published as the [`fashion-model-1` release](https://github.com/aryndavis/aryns-closet/releases/tag/fashion-model-1), and `scripts/fetch-model.mjs` downloads them and checks their SHA-256 (in [`src/vision/model.json`](src/vision/model.json)).
+  - **Size and speed:** a 91 MB download the first time you add an outfit, then cached. A scan takes about 7–10 seconds.
 - **Privacy:** photos are never sent anywhere for analysis.
 - **How it works:**
-  - The model labels every pixel (upper clothes, pants, skirt, dress, shoes, hat, bag, scarf, belt, sunglasses…).
-  - Labels are grouped into closet categories, and stray specks are removed.
-  - Each top is cut out on white and compared with short descriptions of jackets and tops ([`src/vision/topOrJacket.ts`](src/vision/topOrJacket.ts)). It becomes a jacket only with a clear majority (60%); otherwise it stays a top. The descriptions are turned into numbers ahead of time by `node scripts/top-or-jacket-prompts.mjs`, so the app never ships CLIP's text half. On 33 test photos it was right 28 times.
-  - Each piece is checked: anything that touches the photo's edge is "cut off", and anything below a minimum size is "too small or mostly hidden".
-  - Shoes are ignored when the legs run off the bottom of the photo, since the model sometimes mistakes bags or cameras for shoes.
+  - The model labels every pixel (shirt, t-shirt, sweater, jacket, coat, cardigan, pants, skirt, dress, shoes, hat, bag, scarf, belt…).
+  - Labels are grouped into closet categories: shirts, tees and sweaters are a top; jackets, coats, cardigans and vests are a jacket. So a jacket worn over a shirt comes out as two pieces.
+  - Parts the model labels on their own (sleeves, lapels, collars, pockets…) are joined to the piece they touch most. Sleeves, lapels and hoods go to the jacket when there is one ([`src/vision/masks.ts`](src/vision/masks.ts)).
+  - Stray specks are removed, and each piece is checked: anything that touches the photo's edge is "cut off", and anything below a minimum size is "too small or mostly hidden".
+  - Shoes are ignored when the legs run off the bottom of the photo, since the model sometimes mistakes bags or cameras for shoes. Glasses are ignored, since everyday glasses aren't closet pieces.
 - **Color:** the main color comes from the item's pixels, ignoring shadows, and is matched to a friendly name.
-- **Tuning:** thresholds live at the top of [`src/vision/worker.ts`](src/vision/worker.ts).
-- **Limits:** a jacket worn over a shirt is still one piece (the clothes model has a single label for everything on the upper body), and jackets and tops sometimes get mixed up, so the review step lets you fix both. It works best on clear, full-length photos. A model trained to split layers is planned in [issue #16](https://github.com/aryndavis/aryns-closet/issues/16).
-- **License:** the model's license is listed as “other” on Hugging Face. Check its terms if this project is ever used beyond personal use.
+- **Tuning:** thresholds live at the top of [`src/vision/masks.ts`](src/vision/masks.ts) and [`src/vision/worker.ts`](src/vision/worker.ts).
+- **Limits:** a sweater vest may come out as a jacket, and two tops worn together count as one, so the review step lets you fix them. It works best on clear, full-length photos.
+- **License:** the model is a derivative of NVIDIA's SegFormer ([`nvidia/mit-b3`](https://huggingface.co/nvidia/mit-b3)), so it's used and shared under the [NVIDIA Source Code License for SegFormer](third_party/SEGFORMER_LICENSE.txt), for non-commercial use only. A complete copy of that license sits next to the model files wherever this site serves them, and in the release. The model's own page lists its license as "other" without terms, and its training data comes from [Fashionpedia](https://fashionpedia.github.io/home/) (annotations CC BY 4.0). This project is personal and non-commercial.
 
 ## Deploy on Netlify
 
