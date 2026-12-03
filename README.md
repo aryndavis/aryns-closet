@@ -91,6 +91,10 @@ Never put the secret / `service_role` key in this app or repo.
 - **Limits:** a sweater vest may come out as a jacket, and two tops worn together count as one, so the review step lets you fix them. It works best on clear, full-length photos.
 - **License:** the model is a derivative of NVIDIA's SegFormer ([`nvidia/mit-b3`](https://huggingface.co/nvidia/mit-b3)), so it's used and shared under the [NVIDIA Source Code License for SegFormer](third_party/SEGFORMER_LICENSE.txt), for non-commercial use only. A complete copy of that license sits next to the model files wherever this site serves them, and in the release. The model's own page lists its license as "other" without terms, and its training data comes from [Fashionpedia](https://fashionpedia.github.io/home/) (annotations CC BY 4.0). This project is personal and non-commercial.
 
+## Rescanning old outfits (temporary)
+
+When the scanner changed to one that separates jackets from tops, older outfits still had the old scanner's pieces. Each outfit page has **✦ Rescan with the new scanner** (owner only): it scans the photo again and lets you give each existing piece the new cutout, fix its category, add pieces the old scanner merged, or skip. It lives in `src/pages/Rescan.tsx`, and every other part of it is marked `TEMPORARY (rescan)`. Remove them all once every outfit is rescanned.
+
 ## Deploy on Netlify
 
 1. In Netlify, **Add new site → Import an existing project → GitHub** and pick this repo. `netlify.toml` already sets the build (`npm run build`, publish `dist`, Node 22) and the rule that lets links like `/closet` load directly.

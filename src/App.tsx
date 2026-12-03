@@ -16,6 +16,8 @@ import { ToastProvider } from './state/Toasts'
 
 // Only the owner adds outfits, so the page and its scanner load on first use and visitors don't download them.
 const AddOutfit = lazy(() => import('./pages/AddOutfit'))
+// TEMPORARY (rescan)
+const Rescan = lazy(() => import('./pages/Rescan'))
 
 /** Shows the login, loading, or error screen until the closet is ready. */
 function Gate() {
@@ -64,6 +66,15 @@ function Gate() {
         <Route path="closet" element={<Closet />} />
         <Route path="item/:id" element={<ItemPage />} />
         <Route path="shuffle" element={<Shuffle />} />
+        {/* TEMPORARY (rescan) */}
+        <Route
+          path="outfit/:id/rescan"
+          element={
+            <OwnerOnly reason="Only Aryn can rescan outfits. Sign in to continue.">
+              <Rescan />
+            </OwnerOnly>
+          }
+        />
         <Route path="signin" element={<SignIn />} />
         <Route path="*" element={<NotFound />} />
       </Route>
