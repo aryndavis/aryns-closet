@@ -133,5 +133,34 @@ export function demoStore(): ClosetStore {
       if (item.cutoutPath) await removeBlob(item.cutoutPath)
       return updated
     },
+
+    // TEMPORARY (rescan)
+    async rescanOutfit(input) {
+      const data = await read()
+      const changed: Item[] = []
+      const oldCutouts: string[] = []
+      let items = data.items
+      for (const update of input.updates) {
+        const existing = items.find((i) => i.id === update.itemId)
+        if (!existing) throw new Error('Item not found.')
+        const cutoutPath = `demo/items/${update.itemId}-${newId()}.png`
+        await putBlob(cutoutPath, update.cutout)
+        if (existing.cutoutPath) oldCutouts.push(existing.cutoutPath)
+        const updated = { ...existing, category: update.category, name: update.name, colorHex: update.colorHex, colorName: update.colorName, cutoutPath }
+        items = items.map((i) => (i.id === updated.id ? updated : i))
+        changed.push(updated)
+      }
+      const added: Item[] = []
+      for (const newItem of input.newItems) {
+        const id = newId()
+        const cutoutPath = newItem.cutout ? `demo/items/${id}.png` : null
+        if (newItem.cutout && cutoutPath) await putBlob(cutoutPath, newItem.cutout)
+        added.push({ id, category: newItem.category, name: newItem.name, colorHex: newItem.colorHex, colorName: newItem.colorName, cutoutPath, notes: '', createdAt: now() })
+      }
+      const links = added.map((i) => ({ outfitId: input.outfitId, itemId: i.id }))
+      await write({ ...data, items: [...added, ...items], links: [...data.links, ...links] })
+      for (const path of oldCutouts) await removeBlob(path)
+      return { items: [...changed, ...added], links }
+    },
   }
 }

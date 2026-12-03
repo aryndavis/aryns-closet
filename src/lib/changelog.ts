@@ -11,8 +11,8 @@ export interface Change {
 export const CHANGES: Change[] = [
   {
     date: '2026-12-02',
-    title: 'Jackets get their own spot',
-    body: 'The scanner can now tell a jacket from a top, so jackets land in the Jackets section on their own. A jacket worn over a shirt still comes out as one piece for now, so I double-check those when I add an outfit.',
+    title: 'Jackets and the tops under them',
+    body: 'The scanner can now tell a jacket from the shirt under it, so a layered outfit comes out as two pieces, and jackets land in the Jackets section on their own.',
   },
   {
     date: '2026-11-04',

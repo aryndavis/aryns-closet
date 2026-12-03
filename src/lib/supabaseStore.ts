@@ -177,5 +177,47 @@ export function supabaseStore(client: SupabaseClient): ClosetStore {
       if (item.cutoutPath) await client.storage.from(BUCKET).remove([item.cutoutPath])
       return fromItem(data as unknown as ItemRow)
     },
+
+    // TEMPORARY (rescan)
+    async rescanOutfit(input) {
+      const uid = await userId()
+      const changed: Item[] = []
+      for (const update of input.updates) {
+        // A new file name (not an overwrite), so browsers holding the old signed link don't show a stale cutout.
+        const cutoutPath = `${uid}/items/${update.itemId}-${newId()}.png`
+        await upload(cutoutPath, update.cutout)
+        const { data: before } = await client.from('items').select('cutout_path').eq('id', update.itemId).single()
+        const { data, error } = await client
+          .from('items')
+          .update({ category: update.category, name: update.name, color_hex: update.colorHex, color_name: update.colorName, cutout_path: cutoutPath })
+          .eq('id', update.itemId)
+          .select(itemColumns)
+          .single()
+        if (error) {
+          await client.storage.from(BUCKET).remove([cutoutPath])
+          fail(error)
+        }
+        const oldPath = (before as { cutout_path: string | null } | null)?.cutout_path
+        if (oldPath) await client.storage.from(BUCKET).remove([oldPath])
+        changed.push(fromItem(data as unknown as ItemRow))
+      }
+      const links: OutfitItem[] = []
+      for (const item of input.newItems) {
+        const id = newId()
+        const cutoutPath = item.cutout ? `${uid}/items/${id}.png` : null
+        if (item.cutout && cutoutPath) await upload(cutoutPath, item.cutout)
+        const { data, error } = await client
+          .from('items')
+          .insert({ id, category: item.category, name: item.name, color_hex: item.colorHex, color_name: item.colorName, cutout_path: cutoutPath })
+          .select(itemColumns)
+          .single()
+        if (error && cutoutPath) await client.storage.from(BUCKET).remove([cutoutPath])
+        fail(error)
+        fail((await client.from('outfit_items').insert({ outfit_id: input.outfitId, item_id: id })).error)
+        changed.push(fromItem(data as unknown as ItemRow))
+        links.push({ outfitId: input.outfitId, itemId: id })
+      }
+      return { items: changed, links }
+    },
   }
 }
