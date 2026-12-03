@@ -10,7 +10,7 @@ export interface Change {
 
 export const CHANGES: Change[] = [
   {
-    date: '2026-12-02',
+    date: '2026-12-03',
     title: 'Jackets and the tops under them',
     body: 'The scanner can now tell a jacket from the shirt under it, so a layered outfit comes out as two pieces, and jackets land in the Jackets section on their own.',
   },

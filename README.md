@@ -8,7 +8,7 @@ A Bratz-meets-scrapbook digital closet: an open scrapbook on a desk, with glossy
 - **Clothing scanner:** finds tops, bottoms, dresses, shoes and accessories in a photo, cuts each one out as a transparent sticker, and names its color.
   - Anything cut off at the photo's edge or mostly hidden gets a dismissible error popup instead of being cataloged. The full photo still goes in the lookbook.
   - Runs entirely in your browser (see below).
-- **Review before saving:** fix categories (the scanner sometimes mixes up jackets and tops, and a jacket over a shirt counts as one piece), rename pieces, skip any, or say "this is already in my closet" to tag an existing item instead of duplicating it.
+- **Review before saving:** fix categories (the scanner sometimes mixes up jackets and tops), rename pieces, skip any, or say "this is already in my closet" to tag an existing item instead of duplicating it.
 - **Closet:** every piece as a sticker, filtered by category, with how many times you've worn it.
 - **Fix a bad cutout:** if the scanner makes a mess of a piece (dark clothes on a dark background are the usual culprit), swap its sticker for a color swatch from the item page.
 - **Changelog:** the big changes to the closet, newest first. New entries go in `src/lib/changelog.ts`.

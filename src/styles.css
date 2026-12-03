@@ -262,9 +262,9 @@ textarea:focus-visible {
 }
 
 /* Wide screens: the logo and the add button share the top row, and the tabs get a row of their own below. */
-@media (min-width: 900px) {
+/* Wide screens: the tabs get their own row under the logo and button (phones have their own layout below). */
+@media (min-width: 801px) {
   .site-header .main-nav {
-    order: 1;
     flex-basis: 100%;
   }
   .site-header .cta-button,
