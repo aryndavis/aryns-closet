@@ -1,10 +1,21 @@
 {
-  "model": "Xenova/segformer_b0_clothes",
-  "revision": "a2489ea8e7ec1ee912190546bad31a4906ccca76",
-  "files": {
-    "config.json": "627e2743a73957d0445b5796c4c533435d5d5b049218580909aa3c4a13997cd0",
-    "preprocessor_config.json": "e5a25d8fc054bf780be930e161b47d188bec1b0bf0a44fd5fdfb3f3312c0be0b",
-    "onnx/model.onnx": "02e6f1545475bc549184b6710487555b4b73eb08354cc3a480fb4fab1473a9d3"
-  },
-  "ortFiles": ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]
+  "models": [
+    {
+      "role": "clothes",
+      "model": "sayeed99/segformer-b3-fashion",
+      "revision": "e2474a9e7643d349ac6c525549b736b736e7e216",
+      "source": "https://github.com/aryndavis/aryns-closet/releases/download/fashion-model-1/",
+      "dtype": "q8",
+      "files": {
+        "config.json": "06430c74add6f239c0d54c6c18f488eaa6dc50cc90a0b95f2d28811c3bedb222",
+        "preprocessor_config.json": "6073ac6a37530ed2a19443d6a748f5579887b3ae48f6730073954b0b38cf3fd6",
+        "onnx/model_quantized.onnx": "7864364c1cbe366427919e9397768c97abb4867b6ce758792ff3780688fb4fa0"
+      },
+      "license": "third_party/SEGFORMER_LICENSE.txt"
+    }
+  ],
+  "ortFiles": [
+    "ort-wasm-simd-threaded.mjs",
+    "ort-wasm-simd-threaded.wasm"
+  ]
 }

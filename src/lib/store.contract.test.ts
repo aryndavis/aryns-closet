@@ -65,6 +65,52 @@ describe.each(implementations)('%s', (_name, makeStore) => {
     expect(data.links).toHaveLength(2)
   })
 
+  // TEMPORARY (rescan)
+  it('rescans an outfit: gives a piece a new cutout and category, and adds a piece it missed', async () => {
+    const { outfit, items } = await store.saveOutfit(outfitInput())
+    const merged = items[0]
+    const oldCutout = merged.cutoutPath
+
+    const result = await store.rescanOutfit({
+      outfitId: outfit.id,
+      updates: [{ itemId: merged.id, category: 'top', name: 'white tee', colorHex: '#ffffff', colorName: 'white', cutout: png() }],
+      newItems: [{ category: 'jacket', name: 'letterman', colorHex: '#1f2a44', colorName: 'navy', cutout: png() }],
+    })
+    const data = await store.load()
+
+    const updated = data.items.find((i) => i.id === merged.id)!
+    expect(updated).toMatchObject({ category: 'top', name: 'white tee', colorName: 'white' })
+    expect(updated.cutoutPath).not.toBe(oldCutout)
+    expect((await store.imageUrls([updated.cutoutPath!])).size).toBe(1)
+    expect((await store.imageUrls([oldCutout!])).size).toBe(0)
+    const added = result.items.find((i) => i.id !== merged.id)!
+    expect(added).toMatchObject({ category: 'jacket', name: 'letterman' })
+    expect(result.links).toEqual([{ outfitId: outfit.id, itemId: added.id }])
+    expect(data.links.filter((l) => l.outfitId === outfit.id)).toHaveLength(3)
+  })
+
+  // TEMPORARY (rescan)
+  it('changes nothing when a rescan can’t be saved (a piece that no longer exists)', async () => {
+    const { outfit, items } = await store.saveOutfit(outfitInput())
+    const before = await store.load()
+
+    await expect(
+      store.rescanOutfit({
+        outfitId: outfit.id,
+        updates: [
+          { itemId: items[0].id, category: 'top', name: 'white tee', colorHex: '#ffffff', colorName: 'white', cutout: png() },
+          { itemId: 'gone', category: 'top', name: 'ghost', colorHex: '#000000', colorName: 'black', cutout: png() },
+        ],
+        newItems: [{ category: 'jacket', name: 'letterman', colorHex: '#1f2a44', colorName: 'navy', cutout: png() }],
+      }),
+    ).rejects.toThrow()
+
+    const after = await store.load()
+    expect(after.items).toEqual(before.items)
+    expect(after.links).toEqual(before.links)
+    expect((await store.imageUrls([items[0].cutoutPath!])).size).toBe(1)
+  })
+
   it('tags pieces that are already in the closet instead of duplicating them', async () => {
     const first = await store.saveOutfit(outfitInput())
     const jacket = first.items[0]

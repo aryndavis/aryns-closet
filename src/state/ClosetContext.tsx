@@ -2,7 +2,7 @@ import type { Session } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { demoStore } from '../lib/demoStore'
 import { supabase, supabaseStore } from '../lib/supabaseStore'
-import type { ClosetData, Item, ItemPatch, Outfit, OutfitItem, OutfitPatch, SaveOutfitInput } from '../lib/types'
+import type { ClosetData, Item, ItemPatch, Outfit, OutfitItem, OutfitPatch, RescanInput, SaveOutfitInput } from '../lib/types'
 
 // 'signed-out' only happens when the public view isn't set up (supabase/public-view.sql not run yet):
 // then the app falls back to asking for a login before showing anything.
@@ -31,6 +31,8 @@ interface ClosetValue {
   updateItem: (id: string, patch: ItemPatch) => Promise<void>
   deleteItem: (item: Item) => Promise<void>
   removeCutout: (item: Item) => Promise<void>
+  /** TEMPORARY (rescan) */
+  rescanOutfit: (input: RescanInput) => Promise<void>
 }
 
 const ClosetContext = createContext<ClosetValue | null>(null)
@@ -190,6 +192,21 @@ export function ClosetProvider({ children }: { children: ReactNode }) {
     },
     async removeCutout(item) {
       await commit(store.removeCutout(item), (updated) => setItems((list) => list.map((i) => (i.id === item.id ? updated : i))))
+    },
+    // TEMPORARY (rescan)
+    async rescanOutfit(input) {
+      const rescanning = (async () => {
+        const result = await store.rescanOutfit(input)
+        // The rescan is saved by now; if the new image links can't be fetched, the pictures load on the next visit.
+        const signed = await store.imageUrls(paths({ outfits: [], items: result.items })).catch(() => new Map<string, string>())
+        return { ...result, signed }
+      })()
+      await commit(rescanning, ({ items: changed, links: added, signed }) => {
+        setUrls((current) => new Map([...current, ...signed]))
+        const byId = new Map(changed.map((i) => [i.id, i]))
+        setItems((list) => [...changed.filter((i) => !list.some((x) => x.id === i.id)), ...list.map((i) => byId.get(i.id) ?? i)])
+        setLinks((list) => [...list, ...added])
+      })
     },
   }
 

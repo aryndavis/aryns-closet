@@ -133,5 +133,45 @@ export function demoStore(): ClosetStore {
       if (item.cutoutPath) await removeBlob(item.cutoutPath)
       return updated
     },
+
+    // TEMPORARY (rescan)
+    async rescanOutfit(input) {
+      // All or nothing, like the real store: check everything first, and undo the new files if saving fails.
+      const data = await read()
+      if (input.updates.some((u) => !data.items.some((i) => i.id === u.itemId))) throw new Error('One of these pieces no longer exists. Reload and try again.')
+      const written: string[] = []
+      const changed: Item[] = []
+      const oldCutouts: string[] = []
+      const added: Item[] = []
+      let items = data.items
+      try {
+        for (const update of input.updates) {
+          const existing = items.find((i) => i.id === update.itemId)!
+          const cutoutPath = `demo/items/${update.itemId}-${newId()}.png`
+          await putBlob(cutoutPath, update.cutout)
+          written.push(cutoutPath)
+          if (existing.cutoutPath) oldCutouts.push(existing.cutoutPath)
+          const updated = { ...existing, category: update.category, name: update.name, colorHex: update.colorHex, colorName: update.colorName, cutoutPath }
+          items = items.map((i) => (i.id === updated.id ? updated : i))
+          changed.push(updated)
+        }
+        for (const newItem of input.newItems) {
+          const id = newId()
+          const cutoutPath = newItem.cutout ? `demo/items/${id}.png` : null
+          if (newItem.cutout && cutoutPath) {
+            await putBlob(cutoutPath, newItem.cutout)
+            written.push(cutoutPath)
+          }
+          added.push({ id, category: newItem.category, name: newItem.name, colorHex: newItem.colorHex, colorName: newItem.colorName, cutoutPath, notes: '', createdAt: now() })
+        }
+        const links = added.map((i) => ({ outfitId: input.outfitId, itemId: i.id }))
+        await write({ ...data, items: [...added, ...items], links: [...data.links, ...links] })
+        for (const path of oldCutouts) await removeBlob(path)
+        return { items: [...changed, ...added], links }
+      } catch (error) {
+        for (const path of written) await removeBlob(path)
+        throw error
+      }
+    },
   }
 }

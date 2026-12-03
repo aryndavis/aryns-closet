@@ -6,27 +6,30 @@ import { assessItems, type Box } from './masks'
 import modelConfig from './model.json'
 import type { Detection, ScanMessage, WorkerRequest } from './protocol'
 
-const MODEL = modelConfig.model
 const base = import.meta.env.BASE_URL
-// Files live under the pinned revision (see scripts/fetch-model.mjs), so the library's browser cache,
-// which is keyed by URL, can never serve an old revision's model after an update.
-const modelsRoot = `${base}models/${modelConfig.revision}/`
-const modelDir = `${modelsRoot}${MODEL}/`
-/** The only model files that exist (downloaded and checksummed by scripts/fetch-model.mjs). */
-const MODEL_FILES = new Set(Object.keys(modelConfig.files))
+const modelsRoot = `${base}models/`
+const CLOTHES = modelConfig.models.find((m) => m.role === 'clothes')!
+/** Where the clothing model's files are: under their pinned revision (see scripts/fetch-model.mjs). */
+const modelRoot = `${modelsRoot}${CLOTHES.revision}/`
+/**
+ * The only model files that exist (downloaded and checksummed by scripts/fetch-model.mjs). The library asks for
+ * them by these paths, which include the revision, so its browser cache (keyed by URL) can never serve an old
+ * revision's model after an update.
+ */
+const MODEL_FILES = new Set(Object.keys(CLOTHES.files).map((file) => `${modelRoot}${CLOTHES.model}/${file}`))
 
 // Everything is served by this app; never fetch models or code from elsewhere.
 env.allowRemoteModels = false
 env.allowLocalModels = true
 // A path, not a full URL: the library only checks whether local files exist when given a path.
-env.localModelPath = modelsRoot
+env.localModelPath = modelRoot
 env.useWasmCache = false
 // The library probes for optional files (tokenizer, processor config…). Static hosts answer unknown paths
 // with the app's index.html and a 200, which would be mistaken for those files, so only the known model
 // files are fetched and everything else is a 404 without touching the network.
 env.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : String(input), self.location.origin)
-  const known = url.origin === self.location.origin && url.pathname.startsWith(modelDir) && MODEL_FILES.has(url.pathname.slice(modelDir.length))
+  const known = url.origin === self.location.origin && MODEL_FILES.has(decodeURIComponent(url.pathname))
   return known ? fetch(url, init) : Promise.resolve(new Response(null, { status: 404 }))
 }
 const wasm = env.backends.onnx.wasm!
@@ -45,16 +48,15 @@ let segmenter: Promise<ImageSegmentationPipeline> | null = null
 /** Scans waiting for the model to load; each one is sent the download progress. */
 const waitingForModel = new Set<number>()
 
+/** Sends download progress to every scan that's waiting. */
+const reportProgress = (event: { status: string; progress?: number }) => {
+  // 'progress_total' covers all model files; per-file 'progress' events restart at 0 for each file.
+  if (event.status !== 'progress_total') return
+  for (const waiting of waitingForModel) post({ id: waiting, type: 'progress', stage: 'loading-model', percent: event.progress ?? null })
+}
+
 const createPipeline = () =>
-  pipeline('image-segmentation', MODEL, {
-    device: 'wasm',
-    dtype: 'fp32',
-    progress_callback: (event: { status: string; progress?: number }) => {
-      // 'progress_total' covers all model files; per-file 'progress' events restart at 0 for each file.
-      if (event.status !== 'progress_total') return
-      for (const waiting of waitingForModel) post({ id: waiting, type: 'progress', stage: 'loading-model', percent: event.progress ?? null })
-    },
-  }) as Promise<ImageSegmentationPipeline>
+  pipeline('image-segmentation', CLOTHES.model, { device: 'wasm', dtype: CLOTHES.dtype as 'q8', progress_callback: reportProgress }) as Promise<ImageSegmentationPipeline>
 
 async function loadModel(id: number) {
   segmenter ??= createPipeline()
