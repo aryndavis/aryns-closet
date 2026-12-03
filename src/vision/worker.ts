@@ -9,30 +9,28 @@ import type { Detection, ScanMessage, WorkerRequest } from './protocol'
 const base = import.meta.env.BASE_URL
 const modelsRoot = `${base}models/`
 const CLOTHES = modelConfig.models.find((m) => m.role === 'clothes')!
+/** Where the clothing model's files are: under their pinned revision (see scripts/fetch-model.mjs). */
+const modelRoot = `${modelsRoot}${CLOTHES.revision}/`
 /**
- * The only model files that exist (downloaded and checksummed by scripts/fetch-model.mjs): where the library asks
- * for each, and where it really is. Files live under their pinned revision, so the library's browser cache, which
- * is keyed by URL, can never serve an old revision's model after an update.
+ * The only model files that exist (downloaded and checksummed by scripts/fetch-model.mjs). The library asks for
+ * them by these paths, which include the revision, so its browser cache (keyed by URL) can never serve an old
+ * revision's model after an update.
  */
-const MODEL_FILES = new Map<string, string>(
-  modelConfig.models.flatMap(({ model, revision, files }) =>
-    Object.keys(files).map((file) => [`${modelsRoot}${model}/${file}`, `${modelsRoot}${revision}/${model}/${file}`] as const),
-  ),
-)
+const MODEL_FILES = new Set(Object.keys(CLOTHES.files).map((file) => `${modelRoot}${CLOTHES.model}/${file}`))
 
 // Everything is served by this app; never fetch models or code from elsewhere.
 env.allowRemoteModels = false
 env.allowLocalModels = true
 // A path, not a full URL: the library only checks whether local files exist when given a path.
-env.localModelPath = modelsRoot
+env.localModelPath = modelRoot
 env.useWasmCache = false
 // The library probes for optional files (tokenizer, processor config…). Static hosts answer unknown paths
 // with the app's index.html and a 200, which would be mistaken for those files, so only the known model
 // files are fetched and everything else is a 404 without touching the network.
 env.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : String(input), self.location.origin)
-  const real = url.origin === self.location.origin ? MODEL_FILES.get(decodeURIComponent(url.pathname)) : undefined
-  return real ? fetch(new URL(real, self.location.origin), init) : Promise.resolve(new Response(null, { status: 404 }))
+  const known = url.origin === self.location.origin && MODEL_FILES.has(decodeURIComponent(url.pathname))
+  return known ? fetch(url, init) : Promise.resolve(new Response(null, { status: 404 }))
 }
 const wasm = env.backends.onnx.wasm!
 // Full URLs (with the origin) on purpose: Vite's dev server rewrites root-relative dynamic imports

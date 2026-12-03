@@ -197,7 +197,9 @@ export function ClosetProvider({ children }: { children: ReactNode }) {
     async rescanOutfit(input) {
       const rescanning = (async () => {
         const result = await store.rescanOutfit(input)
-        return { ...result, signed: await store.imageUrls(paths({ outfits: [], items: result.items })) }
+        // The rescan is saved by now; if the new image links can't be fetched, the pictures load on the next visit.
+        const signed = await store.imageUrls(paths({ outfits: [], items: result.items })).catch(() => new Map<string, string>())
+        return { ...result, signed }
       })()
       await commit(rescanning, ({ items: changed, links: added, signed }) => {
         setUrls((current) => new Map([...current, ...signed]))

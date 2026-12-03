@@ -36,6 +36,8 @@ export const GROUPS: Group[] = [
  */
 const PARTS = ['sleeve', 'hood', 'collar', 'lapel', 'epaulette', 'neckline', 'pocket', 'zipper', 'buckle', 'applique', 'bead', 'bow', 'flower', 'fringe', 'ribbon', 'rivet', 'ruffle', 'sequin', 'tassel']
 const OUTER_PARTS = new Set(['sleeve', 'lapel', 'hood', 'epaulette'])
+/** Outer layers with no sleeves of their own, so a shirt's sleeves under them stay with the shirt. */
+const SLEEVELESS = ['vest']
 /** How far (in pixels) around a part to look for the piece it belongs to. */
 const TOUCH = 3
 
@@ -117,16 +119,19 @@ export interface VisibleItem {
 }
 
 /**
- * Splits what the model found into items that are fully visible (worth cataloging) and rejections
- * (cut off at the photo's edge, or too small / mostly hidden). Noise is dropped silently.
- */
-/**
  * Joins each part blob (a sleeve, a lapel…) to the garment it touches most, so a jacket's cutout includes its
  * sleeves. Returns the garment masks only; parts that touch nothing are dropped.
  */
 export function attachParts(labelMasks: Map<string, Uint8Array>, w: number, h: number): Map<string, Uint8Array> {
   const garments = new Map([...labelMasks].filter(([label]) => !PARTS.includes(label)).map(([label, mask]) => [label, mask.slice()]))
-  const outer = [...garments.keys()].filter((label) => OUTER_LAYERS.includes(label))
+  // Outer layers that aren't noise, largest first. An open jacket's body can be tiny next to its sleeves, so the bar
+  // is the noise level, not the jacket's minimum size.
+  const minOuter = NOISE_AREA * w * h
+  const size = (mask: Uint8Array) => mask.reduce((sum, on) => sum + on, 0)
+  const outer = [...garments]
+    .filter(([label, mask]) => OUTER_LAYERS.includes(label) && size(mask) >= minOuter)
+    .sort((a, b) => size(b[1]) - size(a[1]))
+    .map(([label]) => label)
   for (const part of PARTS) {
     const mask = labelMasks.get(part)
     if (!mask) continue
@@ -147,8 +152,11 @@ export function attachParts(labelMasks: Map<string, Uint8Array>, w: number, h: n
     }
     const owners = touching.map((counts) => {
       const ranked = [...counts].sort((a, b) => b[1] - a[1]).map(([label]) => label)
-      if (OUTER_PARTS.has(part) && outer.length) return ranked.find((label) => outer.includes(label)) ?? outer[0]
-      return ranked[0]
+      if (!ranked.length) return undefined
+      // Sleeves, lapels and hoods belong to the outer layer when there's a real one: the arms are inside the jacket's
+      // sleeves even where they only touch the shirt. Vests have no sleeves, so a shirt's sleeves stay with the shirt.
+      const candidates = OUTER_PARTS.has(part) ? outer.filter((label) => !(part === 'sleeve' && SLEEVELESS.includes(label))) : []
+      return ranked.find((label) => candidates.includes(label)) ?? candidates[0] ?? ranked[0]
     })
     for (let i = 0; i < mask.length; i++) {
       const owner = component[i] >= 0 ? owners[component[i]] : undefined
@@ -158,6 +166,10 @@ export function attachParts(labelMasks: Map<string, Uint8Array>, w: number, h: n
   return garments
 }
 
+/**
+ * Splits what the model found into items that are fully visible (worth cataloging) and rejections
+ * (cut off at the photo's edge, or too small / mostly hidden). Noise is dropped silently.
+ */
 export function assessItems(modelMasks: Map<string, Uint8Array>, w: number, h: number): { visible: VisibleItem[]; rejections: Rejection[] } {
   const labelMasks = attachParts(modelMasks, w, h)
   const union = (labels: string[]) => {
@@ -173,6 +185,9 @@ export function assessItems(modelMasks: Map<string, Uint8Array>, w: number, h: n
   // so any "shoes" the model sees are something else (bags, cameras, hands…).
   const lowerBody = measure(cleanMask(union(['pants', 'shorts', 'skirt', 'dress', 'jumpsuit', 'tights, stockings', 'leg warmer']), w, h), w, h)
   const feetOutOfFrame = lowerBody.edges.bottom > EDGE_TOLERANCE
+  // Real shoes sit at the bottom of the outfit. With shorts or a short skirt and the legs cut off, nothing runs off
+  // the bottom, so "shoes" level with the clothes (a bag at the hip) are skipped too.
+  const besideTheClothes = (box: Box) => lowerBody.area > 0 && (box.minY + box.maxY) / 2 < lowerBody.box.minY + 0.75 * (lowerBody.box.maxY - lowerBody.box.minY)
 
   const visible: VisibleItem[] = []
   const rejections: Rejection[] = []
@@ -184,7 +199,7 @@ export function assessItems(modelMasks: Map<string, Uint8Array>, w: number, h: n
     const { area, box, edges } = measure(mask, w, h)
     const share = area / total
     if (share < NOISE_AREA) continue
-    if (group.category === 'shoes' && feetOutOfFrame) continue
+    if (group.category === 'shoes' && (feetOutOfFrame || besideTheClothes(box))) continue
 
     const cutSides = (Object.keys(edges) as (keyof typeof edges)[]).filter((side) => edges[side] > EDGE_TOLERANCE)
     if (cutSides.length > 0) {

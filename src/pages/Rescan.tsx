@@ -111,7 +111,13 @@ export default function Rescan() {
         <RansomText text="RESCAN" />
         <Icon name="butterfly" className="title-icon" />
       </h1>
-      {!drafts ? (
+      {!photoUrl ? (
+        <Paper kind="note" label="hmm…" className="scan-window">
+          <p className="scan-label" role="alert">
+            Couldn’t load this outfit’s photo. Reload the page and try again.
+          </p>
+        </Paper>
+      ) : !drafts ? (
         <Paper kind="note" label="rescanning…" className="scan-window">
           <div className="scan-row">
             {photoUrl && <Polaroid src={photoUrl} alt="This outfit's photo" seed="rescan" className="scan-polaroid is-scanning" />}
@@ -143,7 +149,10 @@ export default function Rescan() {
                               value={draft.choice}
                               onChange={(e) => {
                                 const match = pieces.find((p) => p.id === e.target.value)
-                                update(draft.key, { choice: e.target.value, ...(match ? { name: match.name, category: draft.detection.category } : {}) })
+                                const fresh = `${draft.detection.colorName} ${draft.detection.kind}`
+                                // Picking a piece fills in its name; going back to a new piece restores the scanner's name.
+                                // The category is left as is, so a fix made by hand isn't undone.
+                                update(draft.key, { choice: e.target.value, ...(match ? { name: match.name } : e.target.value === 'new' ? { name: fresh } : {}) })
                               }}
                             >
                               {pieces.map((p) => (
