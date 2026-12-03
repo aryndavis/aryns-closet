@@ -1,0 +1,51 @@
+// The big changes to the closet, newest first, shown on the Changelog page. Add an entry for anything a visitor
+// would notice; fixes behind the scenes don't need one.
+
+export interface Change {
+  /** ISO date (YYYY-MM-DD) it went live. */
+  date: string
+  title: string
+  body: string
+}
+
+export const CHANGES: Change[] = [
+  {
+    date: '2026-12-03',
+    title: 'Jackets and the tops under them',
+    body: 'The scanner can now tell a jacket from the shirt under it, so a layered outfit comes out as two pieces, and jackets land in the Jackets section on their own.',
+  },
+  {
+    date: '2026-11-04',
+    title: 'Faster pages and cleaner cutouts',
+    body: 'Pages load faster, especially for visitors, since the outfit scanner only downloads when I add an outfit. Cutouts with stray specks around the edges are cleaned up too.',
+  },
+  {
+    date: '2026-10-22',
+    title: 'Outfit dates fill themselves in',
+    body: 'When I add an outfit photo, the Worn on date now comes from the day the photo was taken.',
+  },
+  {
+    date: '2026-10-21',
+    title: 'Desk supplies, now on phones',
+    body: 'The scissors, lip gloss and other supplies around the scrapbook were redrawn as glossy illustrations, and they show up on phones now too.',
+  },
+  {
+    date: '2026-10-20',
+    title: 'Open to visitors',
+    body: 'Anyone can browse the lookbook, the closet and Shuffle now, and only I can add or change things. The closet also got its own icon: a pink wardrobe.',
+  },
+  {
+    date: '2026-10-19',
+    title: 'A scrapbook on a desk',
+    body: 'The closet got its own look: a pink scrapbook lying open on a wooden desk, with cutout letters and taped-in photos.',
+  },
+  {
+    date: '2026-10-15',
+    title: 'Aryn’s Closet opens',
+    body: 'It started with three parts: a lookbook of outfit photos, a closet of every piece, and Shuffle for putting together a random outfit. When I add a photo, a scanner on my phone finds each piece and cuts it out.',
+  },
+]
+
+/** "Dec 2, 2026" (read as a calendar date, so it never shifts a day in another time zone). */
+export const changeDate = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })

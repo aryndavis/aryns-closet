@@ -37,15 +37,7 @@ export default function Layout() {
               </span>
               <Sparkle className="logo-sparkle" />
             </Link>
-            <nav className="main-nav" aria-label="Main">
-              <NavLink to="/" end>
-                Lookbook <span className="count">{outfits.length}</span>
-              </NavLink>
-              <NavLink to="/closet">
-                Closet <span className="count">{items.length}</span>
-              </NavLink>
-              <NavLink to="/shuffle">Shuffle</NavLink>
-            </nav>
+            {/* Before the tabs, so keyboard focus follows the screen: on every width the button sits above the tabs. */}
             {canEdit ? (
               <Link to="/add" className="cta-button">
                 + Add an outfit
@@ -55,6 +47,16 @@ export default function Layout() {
                 sign in ♡
               </Link>
             )}
+            <nav className="main-nav" aria-label="Main">
+              <NavLink to="/" end>
+                Lookbook <span className="count">{outfits.length}</span>
+              </NavLink>
+              <NavLink to="/closet">
+                Closet <span className="count">{items.length}</span>
+              </NavLink>
+              <NavLink to="/shuffle">Shuffle</NavLink>
+              <NavLink to="/changelog">Changelog</NavLink>
+            </nav>
           </header>
           <main id="main" tabIndex={-1}>
             <Outlet />
