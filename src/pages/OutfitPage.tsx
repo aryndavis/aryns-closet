@@ -102,10 +102,6 @@ export default function OutfitPage() {
                   ✎ Edit date & caption
                 </button>
               )}
-              {/* TEMPORARY (rescan) */}
-              <Link to={`/outfit/${outfit.id}/rescan`} className="soft-button">
-                ✦ Rescan with the new scanner
-              </Link>
               {confirmDelete ? (
                 <span className="confirm">
                   Delete this outfit photo? (Pieces stay in your closet.)
