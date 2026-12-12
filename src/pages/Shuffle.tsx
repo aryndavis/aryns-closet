@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon, Paper, RansomText, Sparkle, Sticker } from '../components/Scrapbook'
-import { PALETTE_INFO, type Palette } from '../lib/colorMatch'
+import { PALETTE_INFO, type LookColors } from '../lib/colorMatch'
 import { missingSlots, OPTIONAL_SLOTS, randomLook, shuffleLook, SLOT_ORDER, type Look, type Mode, type Shape, type Slot } from '../lib/shuffle'
 import { CATEGORY_NAMES } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'
@@ -18,7 +18,7 @@ export default function Shuffle() {
   const [mode, setMode] = useState<Mode>('match')
   const [first] = useState(() => shuffleLook(items, 'separates', new Set(['jacket', 'accessory']), {}, {}, 'match'))
   const [look, setLook] = useState<Look>(first.look)
-  const [palette, setPalette] = useState<Palette | null>(first.palette)
+  const [palette, setPalette] = useState<LookColors | null>(first.palette)
   const [spinning, setSpinning] = useState(false)
   const timer = useRef<number | undefined>(undefined)
 
@@ -27,8 +27,11 @@ export default function Shuffle() {
   const shuffle = (nextShape = shape, nextEnabled = enabled, nextMode = mode) => {
     window.clearInterval(timer.current)
     const { look: final, palette: nextPalette } = shuffleLook(items, nextShape, nextEnabled, locked, look, nextMode)
-    setPalette(nextPalette)
-    if (reduceMotion()) return setLook(final)
+    if (reduceMotion()) {
+      setLook(final)
+      setPalette(nextPalette)
+      return
+    }
     // Flip through random pieces like a slot machine, then land on the final look.
     setSpinning(true)
     let ticks = 0
@@ -37,6 +40,7 @@ export default function Shuffle() {
       if (ticks >= 8) {
         window.clearInterval(timer.current)
         setLook(final)
+        setPalette(nextPalette)
         setSpinning(false)
       } else {
         setLook(randomLook(items, nextShape, nextEnabled, locked, {}))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { anchorHue, hexToHsl, hueGap, isNeutral, PALETTES, paletteFit, pickPalette, type Palette } from './colorMatch'
+import { anchorHue, hexToHsl, hueGap, isNeutral, lookColors, PALETTES, paletteFit, pickPalette, type Palette } from './colorMatch'
 import { randomLook, shuffleLook, type Slot } from './shuffle'
 import type { Category, Item } from './types'
 
@@ -63,6 +63,12 @@ describe('palettes', () => {
     expect(paletteFit(orange, 'pop', [red])).toBeLessThan(0.1)
   })
 
+  it('labels a look by the colors it actually has', () => {
+    expect(lookColors([null, '#000000'], 'triadic')).toBe('neutrals')
+    expect(lookColors([red, '#000000'], 'triadic')).toBe('pop')
+    expect(lookColors([red, blue], 'triadic')).toBe('triadic')
+  })
+
   it('lets any color set the anchor while the look is still neutral', () => {
     for (const palette of PALETTES) expect(paletteFit(blue, palette, [null, '#ffffff'])).toBe(1)
   })
@@ -95,14 +101,26 @@ describe('color theory mode', () => {
     item('shoes', 'shoes', null),
   ]
 
-  it('names the palette it used, and builds the look around it', () => {
+  it('names the palette the look shows, and builds the look around it', () => {
     let fits = 0
     for (let i = 0; i < 1000; i++) {
       const { look, palette } = shuffleLook(closet, 'separates', new Set<Slot>(), { top: red }, {}, 'match')
-      expect(PALETTES).toContain(palette)
-      if (paletteFit(look.bottom!.colorHex, palette!, ['#ff0000']) > 0.5) fits++
+      expect(palette).toBe(lookColors([look.top!.colorHex, look.bottom!.colorHex, null], palette as Palette))
+      if (palette !== 'neutrals' && paletteFit(look.bottom!.colorHex, palette!, ['#ff0000']) > 0.5) fits++
     }
     expect(fits).toBeGreaterThan(700)
+  })
+
+  it('never names a palette the look doesn’t show', () => {
+    const neutrals = [item('white tee', 'top', '#ffffff'), item('black jeans', 'bottom', '#111111'), item('shoes', 'shoes', null)]
+    for (let i = 0; i < 200; i++) expect(shuffleLook(neutrals, 'separates', new Set<Slot>(), {}, {}, 'match').palette).toBe('neutrals')
+    const onePop = [red, item('black jeans', 'bottom', '#111111'), item('shoes', 'shoes', null)]
+    for (let i = 0; i < 200; i++) expect(shuffleLook(onePop, 'separates', new Set<Slot>(), {}, {}, 'match').palette).toBe('pop')
+  })
+
+  it('recognizes last time’s piece by id, even after the closet reloads', () => {
+    const reloaded = closet.map((piece) => ({ ...piece }))
+    for (let i = 0; i < 200; i++) expect(randomLook(reloaded, 'separates', new Set<Slot>(), { top: red }, { bottom: closet[1] }).bottom!.id).not.toBe('teal skirt')
   })
 
   it('still mixes things up: every bottom comes up with the same kept top', () => {

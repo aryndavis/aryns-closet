@@ -1,4 +1,4 @@
-import { paletteFit, pickPalette, type Palette } from './colorMatch'
+import { lookColors, paletteFit, pickPalette, type LookColors } from './colorMatch'
 import type { Category, Item } from './types'
 
 export type Slot = 'jacket' | 'top' | 'bottom' | 'dress' | 'shoes' | 'accessory'
@@ -15,12 +15,14 @@ export const SLOT_ORDER: Record<Shape, Slot[]> = {
 /** Slots you can switch off; the others are always part of an outfit. */
 export const OPTIONAL_SLOTS: Slot[] = ['jacket', 'accessory']
 
-const pick = <T,>(list: T[], avoid?: T, weight?: (x: T) => number) => {
+const pick = (list: Item[], avoid?: Item, weight?: (x: Item) => number) => {
+  // By id, so last time's piece is still recognized after the closet reloads.
+  const isAvoided = (x: Item) => list.length > 1 && x.id === avoid?.id
   // Pure chance never repeats last time's piece. When matching, it's only less likely, so a slot with two pieces
   // doesn't just alternate between them whatever they go with.
-  const pool = !weight && list.length > 1 && avoid ? list.filter((x) => x !== avoid) : list
+  const pool = weight ? list : list.filter((x) => !isAvoided(x))
   // A small floor, so even a likely clash can still come up now and then.
-  const weights = pool.map((x) => (weight ? Math.max(weight(x), 0.01) * (x === avoid && list.length > 1 ? 0.3 : 1) : 1))
+  const weights = pool.map((x) => (weight ? Math.max(weight(x), 0.01) * (isAvoided(x) ? 0.3 : 1) : 1))
   let roll = Math.random() * weights.reduce((sum, w) => sum + w, 0)
   for (let i = 0; i < pool.length; i++) {
     roll -= weights[i]
@@ -33,7 +35,7 @@ const pick = <T,>(list: T[], avoid?: T, weight?: (x: T) => number) => {
  * A random outfit from the closet: top + bottom (or a dress), shoes, and optionally a jacket and an accessory.
  * Locked slots keep their item; others get a different item than last time when there's a choice. In 'match'
  * mode, the shuffle picks a color-theory palette (steered by the kept pieces), then fills the other slots with a
- * lean toward colors that fit it. The palette comes back too, so the page can name it.
+ * lean toward colors that fit it. The palette the finished look shows comes back too, so the page can name it.
  */
 export function shuffleLook(
   items: Item[],
@@ -42,7 +44,7 @@ export function shuffleLook(
   locked: Look,
   previous: Look,
   mode: Mode = 'surprise',
-): { look: Look; palette: Palette | null } {
+): { look: Look; palette: LookColors | null } {
   const byCategory = (category: Category) => items.filter((i) => i.category === category)
   const slots = SLOT_ORDER[shape].filter((slot) => !OPTIONAL_SLOTS.includes(slot) || enabled.has(slot))
   const look: Look = {}
@@ -59,7 +61,7 @@ export function shuffleLook(
   }
   // Same slot order as before, for anything that lists the look.
   const ordered = Object.fromEntries(slots.filter((slot) => look[slot]).map((slot) => [slot, look[slot]])) as Look
-  return { look: ordered, palette }
+  return { look: ordered, palette: palette && lookColors(Object.values(ordered).map((item) => item!.colorHex), palette) }
 }
 
 /** Just the outfit from shuffleLook. */

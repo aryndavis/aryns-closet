@@ -42,7 +42,11 @@ export const hueGap = (a: number, b: number) => {
 export const PALETTES = ['tonal', 'analogous', 'complementary', 'split', 'triadic', 'square', 'pop', 'clash'] as const
 export type Palette = (typeof PALETTES)[number]
 
-export const PALETTE_INFO: Record<Palette, { name: string; about: string }> = {
+/** What the page calls a finished look: its palette, or 'neutrals' when nothing in it is colorful. */
+export type LookColors = Palette | 'neutrals'
+
+export const PALETTE_INFO: Record<LookColors, { name: string; about: string }> = {
+  neutrals: { name: 'All neutrals', about: 'no color needed' },
   tonal: { name: 'Tonal', about: 'one color, light and dark' },
   analogous: { name: 'Analogous', about: 'neighbors on the color wheel' },
   complementary: { name: 'Complementary', about: 'opposites on the color wheel' },
@@ -104,4 +108,13 @@ export function pickPalette(kept: (string | null)[], random = Math.random): Pale
     if (roll < 0) return PALETTES[i]
   }
   return PALETTES[PALETTES.length - 1]
+}
+
+/**
+ * Names the palette a finished look actually shows. With no colorful pieces it's all neutrals, and with just one it's
+ * neutrals + a pop, whatever palette the shuffle aimed for (the closet may not have had a second color that fit).
+ */
+export function lookColors(colors: (string | null)[], palette: Palette): LookColors {
+  const colorful = colors.filter((hex) => !isNeutral(hex)).length
+  return colorful === 0 ? 'neutrals' : colorful === 1 ? 'pop' : palette
 }
