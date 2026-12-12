@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon, Paper, RansomText, Sparkle, Sticker } from '../components/Scrapbook'
-import { missingSlots, OPTIONAL_SLOTS, randomLook, SLOT_ORDER, type Look, type Shape, type Slot } from '../lib/shuffle'
+import { PALETTE_INFO, type LookColors } from '../lib/colorMatch'
+import { missingSlots, OPTIONAL_SLOTS, randomLook, shuffleLook, SLOT_ORDER, type Look, type Mode, type Shape, type Slot } from '../lib/shuffle'
 import { CATEGORY_NAMES } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'
 
@@ -13,16 +14,24 @@ export default function Shuffle() {
   const [shape, setShape] = useState<Shape>('separates')
   const [enabled, setEnabled] = useState<Set<Slot>>(new Set(['jacket', 'accessory']))
   const [locked, setLocked] = useState<Look>({})
-  const [look, setLook] = useState<Look>(() => randomLook(items, 'separates', new Set(['jacket', 'accessory']), {}, {}))
+  // Color theory builds each look around a palette (steered by the pieces you keep); Surprise me is pure chance.
+  const [mode, setMode] = useState<Mode>('match')
+  const [first] = useState(() => shuffleLook(items, 'separates', new Set(['jacket', 'accessory']), {}, {}, 'match'))
+  const [look, setLook] = useState<Look>(first.look)
+  const [palette, setPalette] = useState<LookColors | null>(first.palette)
   const [spinning, setSpinning] = useState(false)
   const timer = useRef<number | undefined>(undefined)
 
   useEffect(() => () => window.clearInterval(timer.current), [])
 
-  const shuffle = (nextShape = shape, nextEnabled = enabled) => {
+  const shuffle = (nextShape = shape, nextEnabled = enabled, nextMode = mode) => {
     window.clearInterval(timer.current)
-    const final = randomLook(items, nextShape, nextEnabled, locked, look)
-    if (reduceMotion()) return setLook(final)
+    const { look: final, palette: nextPalette } = shuffleLook(items, nextShape, nextEnabled, locked, look, nextMode)
+    if (reduceMotion()) {
+      setLook(final)
+      setPalette(nextPalette)
+      return
+    }
     // Flip through random pieces like a slot machine, then land on the final look.
     setSpinning(true)
     let ticks = 0
@@ -31,6 +40,7 @@ export default function Shuffle() {
       if (ticks >= 8) {
         window.clearInterval(timer.current)
         setLook(final)
+        setPalette(nextPalette)
         setSpinning(false)
       } else {
         setLook(randomLook(items, nextShape, nextEnabled, locked, {}))
@@ -57,6 +67,14 @@ export default function Shuffle() {
             Dress
           </button>
         </div>
+        <div className="tabs" role="group" aria-label="How pieces are picked">
+          <button type="button" className="tab" aria-pressed={mode === 'match'} onClick={() => (setMode('match'), shuffle(shape, enabled, 'match'))}>
+            Color theory
+          </button>
+          <button type="button" className="tab" aria-pressed={mode === 'surprise'} onClick={() => (setMode('surprise'), shuffle(shape, enabled, 'surprise'))}>
+            Surprise me
+          </button>
+        </div>
         {OPTIONAL_SLOTS.map((slot) => (
           <label key={slot} className="toggle">
             <input
@@ -74,6 +92,15 @@ export default function Shuffle() {
           </label>
         ))}
       </div>
+
+      {palette && items.length > 0 && (
+        <p className="palette-note" aria-live="polite">
+          <Sparkle className="palette-sparkle" />
+          <span>
+            <strong>{PALETTE_INFO[palette].name}</strong>: {PALETTE_INFO[palette].about}
+          </span>
+        </p>
+      )}
 
       {missing.length > 0 && (
         <p className="hint">

@@ -12,7 +12,7 @@ A Bratz-meets-scrapbook digital closet: an open scrapbook on a desk, with glossy
 - **Closet:** every piece as a sticker, filtered by category, with how many times you've worn it.
 - **Fix a bad cutout:** if the scanner makes a mess of a piece (dark clothes on a dark background are the usual culprit), swap its sticker for a color swatch from the item page.
 - **Changelog:** the big changes to the closet, newest first. New entries go in `src/lib/changelog.ts`.
-- **Outfit roulette:** a random top + bottom (or dress) + shoes, optionally with a jacket and an accessory. Lock pieces you like and shuffle the rest.
+- **Outfit roulette:** a random top + bottom (or dress) + shoes, optionally with a jacket and an accessory. Lock pieces you like and shuffle the rest. In **Color theory** mode, each shuffle picks a palette (tonal, analogous, complementary, split complementary, triadic, square, neutrals + a pop, or a clash on purpose), steered by the pieces you keep, and names it on the page. **Surprise me** is pure chance.
 
 Built with React, TypeScript and Vite. Uses [Supabase](https://supabase.com) for login, data and private photo storage, and [Transformers.js](https://github.com/huggingface/transformers.js) for on-device clothing segmentation.
 
@@ -51,6 +51,7 @@ Every pull request runs lint, type-check, tests and a build in GitHub Actions (`
 - **Storage contract** (`src/lib/store.contract.test.ts`): the demo store and the Supabase store pass the same suite (save, load, photo links, edit, delete, missing records). The Supabase store runs against an in-memory fake client (`src/test/fakeSupabase.ts`), including rollback when a save fails partway, and loading closets bigger than one page (the fake enforces Supabase's row limit and, like Postgres, returns tied rows in no set order).
 - **Photo dates** (`src/lib/photoDate.ts`): reading the date taken from JPEG, PNG and WebP metadata in both byte orders, falling back sensibly, and ignoring future, blank or impossible dates and broken files without errors.
 - **Outfit shuffle, colors and dates.**
+- **Color theory** (`src/lib/colorMatch.test.ts`): neutrals (including cream, camel and denim), where each palette sits on the color wheel, kept pieces steering the palette, every palette coming up, and Surprise me staying random.
 
 The first `dev` or `build` runs `scripts/fetch-model.mjs`. It downloads the clothing model (about 15 MB) from Hugging Face at a pinned revision, checks each file's SHA-256, and copies the ONNX Runtime WebAssembly files into `public/`. Both folders are gitignored.
 

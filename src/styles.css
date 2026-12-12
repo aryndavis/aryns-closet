@@ -905,6 +905,23 @@ textarea:focus-visible {
   margin: 0;
 }
 
+.palette-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font: 1.05rem var(--type);
+}
+
+.palette-note strong {
+  font: 1.35rem var(--hand);
+}
+
+.palette-sparkle {
+  width: 18px;
+  flex: none;
+}
+
 .reels {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
