@@ -10,6 +10,11 @@ export interface Change {
 
 export const CHANGES: Change[] = [
   {
+    date: '2026-12-11',
+    title: 'Outfit roulette knows color theory',
+    body: 'Each shuffle now builds the look around a palette from the color wheel: tonal, analogous, complementary, split complementary, triadic, square, neutrals with one pop of color, or a clash on purpose. The pieces I keep steer the palette, and the page names it, so a pink top with green cargos reads as a choice. Surprise me still picks at random.',
+  },
+  {
     date: '2026-12-03',
     title: 'Jackets and the tops under them',
     body: 'The scanner can now tell a jacket from the shirt under it, so a layered outfit comes out as two pieces, and jackets land in the Jackets section on their own.',
