@@ -1,0 +1,11 @@
+// The scrapbook look: paper scraps, photos, stickers and doodles, plus the craft desk around the page.
+export { Icon, type IconName } from './Icon'
+export { Paper, type PaperKind } from './Paper'
+export { Polaroid } from './Polaroid'
+export { RansomText } from './RansomText'
+export { Sparkle } from './Sparkle'
+export { Star } from './Star'
+export { Sticker } from './Sticker'
+export { Tape } from './Tape'
+export { CraftDesk } from './desk/CraftDesk'
+export { DeskStrip } from './desk/DeskStrip'

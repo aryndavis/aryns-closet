@@ -1,5 +1,5 @@
 // The Changelog: the big changes to the closet, newest first, as notebook pages.
-import { Icon, Paper, RansomText } from '../components/Scrapbook'
+import { Icon, Paper, RansomText } from '../components/scrapbook'
 import { changeDate, CHANGES } from '../lib/changelog'
 
 export default function Changelog() {

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Icon, Paper, RansomText, Sparkle } from '../components/Scrapbook'
+import { Icon, Paper, RansomText, Sparkle } from '../components/scrapbook'
 import { useCloset } from '../state/ClosetContext'
 
 /** The sign-in note. `embedded` puts it inside the scrapbook (for owner-only pages) instead of a full screen. */

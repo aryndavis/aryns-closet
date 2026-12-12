@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Icon, Paper, Polaroid, Sticker, Tape } from '../components/Scrapbook'
+import { Icon, Paper, Polaroid, Sticker, Tape } from '../components/scrapbook'
 import { formatDate, today } from '../lib/dates'
 import { CATEGORY_NAMES } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'

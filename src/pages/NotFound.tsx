@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Paper } from '../components/Scrapbook'
+import { Paper } from '../components/scrapbook'
 
 export default function NotFound({ what = 'page' }: { what?: string }) {
   return (

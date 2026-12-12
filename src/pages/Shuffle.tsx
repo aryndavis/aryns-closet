@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Icon, Paper, RansomText, Sparkle, Sticker } from '../components/Scrapbook'
+import { Icon, Paper, RansomText, Sparkle, Sticker } from '../components/scrapbook'
 import { PALETTE_INFO, type LookColors } from '../lib/colorMatch'
 import { missingSlots, OPTIONAL_SLOTS, randomLook, shuffleLook, SLOT_ORDER, type Look, type Mode, type Shape, type Slot } from '../lib/shuffle'
 import { CATEGORY_NAMES } from '../lib/types'
