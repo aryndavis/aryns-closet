@@ -1,6 +1,6 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useCloset } from '../state/ClosetContext'
-import { DeskStrip, Icon, RansomText, Sparkle } from './Scrapbook'
+import { DeskStrip, Icon, RansomText, Sparkle } from './scrapbook'
 
 export default function Layout() {
   const { mode, outfits, items, canEdit } = useCloset()

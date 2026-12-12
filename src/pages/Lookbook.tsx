@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Icon, Paper, Polaroid, RansomText, Sparkle, Star, Sticker } from '../components/Scrapbook'
+import { Icon, Paper, Polaroid, RansomText, Sparkle, Star, Sticker } from '../components/scrapbook'
 import { formatDate, monthKey, monthLabel, yearOf } from '../lib/dates'
 import type { Outfit } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'

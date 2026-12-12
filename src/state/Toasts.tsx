@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { Icon, Tape } from '../components/Scrapbook'
+import { Icon, Tape } from '../components/scrapbook'
 import { newId } from '../lib/ids'
 
 type Toast = { id: string; title: string; message: string; tone: 'error' | 'info' }

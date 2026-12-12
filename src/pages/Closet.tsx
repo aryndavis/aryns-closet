@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom'
-import { Icon, Paper, RansomText, Sticker } from '../components/Scrapbook'
+import { Icon, Paper, RansomText, Sticker } from '../components/scrapbook'
 import { CATEGORIES, CATEGORY_LABELS, type Category } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'
 

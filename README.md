@@ -52,10 +52,20 @@ Every pull request runs lint, type-check, tests and a build in GitHub Actions (`
 - **Photo dates** (`src/lib/photoDate.ts`): reading the date taken from JPEG, PNG and WebP metadata in both byte orders, falling back sensibly, and ignoring future, blank or impossible dates and broken files without errors.
 - **Outfit shuffle, colors and dates.**
 - **Color theory** (`src/lib/colorMatch.test.ts`): neutrals (including cream, camel and denim), where each palette sits on the color wheel, kept pieces steering the palette, every palette coming up, and Surprise me staying random.
+- **Closet state** (`src/state/closetData.test.ts`): loading and clearing, saving an outfit with its new pieces, edits and deletes (deleting also drops the tags), and renewed photo links merging with ones made since.
 
 The first `dev` or `build` runs `scripts/fetch-model.mjs`. It downloads the clothing model (about 15 MB) from Hugging Face at a pinned revision, checks each file's SHA-256, and copies the ONNX Runtime WebAssembly files into `public/`. Both folders are gitignored.
 
 Without Supabase settings, the app runs in **demo mode**: photos are saved only in that browser (IndexedDB).
+
+## How the code is laid out
+
+- `src/pages/`: one file per screen. Pages put components together and hold that screen's form state.
+- `src/components/`: one component per file. `scrapbook/` is the look (paper, polaroids, stickers, ransom letters, icons, and the craft desk around the page), and `add-outfit/` holds the steps of adding an outfit.
+- `src/hooks/`: logic a page uses, kept out of its markup. `useOutfitScan` takes a photo through preparing, scanning and reviewing.
+- `src/state/`: `ClosetContext` is the one place pages get the closet from and change it. Sign-in tracking (`useAuthSession`) and how each change updates the closet (`closetData`, a reducer) are separate files.
+- `src/lib/`: plain functions and the two stores (Supabase and demo), with no React.
+- `src/vision/`: the clothing scanner, which runs in a web worker.
 
 ## Supabase setup (one time)
 
