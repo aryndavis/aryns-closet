@@ -132,7 +132,8 @@ export function ClosetProvider({ children }: { children: ReactNode }) {
       linksMadeAt.current = Date.now()
       store.imageUrls(paths({ outfits, items })).then(
         (signed) => {
-          if (run === loadRun.current) setUrls(signed)
+          // Merged, so a photo added while this was signing keeps its link.
+          if (run === loadRun.current) setUrls((current) => new Map([...current, ...signed]))
         },
         () => {
           linksMadeAt.current = 0 // try again next time
