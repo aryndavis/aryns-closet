@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { demoStore } from '../lib/demoStore'
-import { supabase, supabaseStore } from '../lib/supabaseStore'
+import { supabase, supabaseStore, URL_LIFETIME } from '../lib/supabaseStore'
 import type { ClosetData, Item, ItemPatch, Outfit, OutfitItem, OutfitPatch, SaveOutfitInput } from '../lib/types'
 
 // 'signed-out' only happens when the public view isn't set up (supabase/public-view.sql not run yet):
@@ -35,6 +35,9 @@ interface ClosetValue {
 
 const ClosetContext = createContext<ClosetValue | null>(null)
 
+// Photo links stop working after URL_LIFETIME, so a page open that long gets fresh ones well before then.
+const RENEW_LINKS_AFTER_MS = (URL_LIFETIME - 2 * 60 * 60) * 1000
+
 const paths = (data: Pick<ClosetData, 'outfits' | 'items'>) => [...data.outfits.map((o) => o.photoPath), ...data.items.flatMap((i) => (i.cutoutPath ? [i.cutoutPath] : []))]
 
 export function ClosetProvider({ children }: { children: ReactNode }) {
@@ -51,6 +54,8 @@ export function ClosetProvider({ children }: { children: ReactNode }) {
   const loadRun = useRef(0)
   // Who the loaded closet belongs to (null = signed out), so token refreshes for the same user are ignored.
   const currentUser = useRef<string | null | undefined>(undefined)
+  // When the photo links were made (Supabase mode), so they can be renewed before they expire.
+  const linksMadeAt = useRef(0)
 
   useEffect(() => {
     if (!supabase) return
@@ -93,6 +98,7 @@ export function ClosetProvider({ children }: { children: ReactNode }) {
       setItems(data.items)
       setLinks(data.links)
       setUrls(signed)
+      linksMadeAt.current = Date.now()
       setStatus('ready')
     })().catch((e: Error) => {
       if (run !== loadRun.current) return
@@ -115,6 +121,32 @@ export function ClosetProvider({ children }: { children: ReactNode }) {
     fetchCloset(!signedIn)
     // Keyed on the user id, so token refreshes don't trigger a reload.
   }, [checkingLogin, signedIn, userId, fetchCloset])
+
+  // A tab left open for hours (or a phone that slept) gets fresh photo links when it's looked at again, and every
+  // so often while it's open, instead of showing broken images once the old links expire.
+  useEffect(() => {
+    if (mode !== 'cloud' || status !== 'ready') return
+    const renew = () => {
+      if (document.hidden || Date.now() - linksMadeAt.current < RENEW_LINKS_AFTER_MS) return
+      const run = loadRun.current
+      linksMadeAt.current = Date.now()
+      store.imageUrls(paths({ outfits, items })).then(
+        (signed) => {
+          // Merged, so a photo added while this was signing keeps its link.
+          if (run === loadRun.current) setUrls((current) => new Map([...current, ...signed]))
+        },
+        () => {
+          linksMadeAt.current = 0 // try again next time
+        },
+      )
+    }
+    document.addEventListener('visibilitychange', renew)
+    const timer = window.setInterval(renew, 15 * 60 * 1000)
+    return () => {
+      document.removeEventListener('visibilitychange', renew)
+      window.clearInterval(timer)
+    }
+  }, [mode, status, store, outfits, items])
 
   // Runs a change, then applies its result only if the view hasn't changed meanwhile (for example, a sign-out).
   const commit = async <T,>(change: Promise<T>, apply: (result: T) => void) => {

@@ -12,7 +12,7 @@ export const supabase: SupabaseClient | null =
 
 const BUCKET = 'closet'
 /** Signed photo links last 12 hours; the app re-signs them on the next load. */
-const URL_LIFETIME = 12 * 60 * 60
+export const URL_LIFETIME = 12 * 60 * 60
 
 type OutfitRow = { id: string; photo_path: string; worn_on: string; caption: string; created_at: string }
 type ItemRow = {
