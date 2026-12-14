@@ -12,7 +12,7 @@ export const CHANGES: Change[] = [
   {
     date: '2026-12-14',
     title: 'Pick the color theory for a shuffle',
-    body: 'In Color theory mode, a new menu on the outfit roulette lets you pick which palette the next look follows, like complementary, tonal, or neutrals + a pop. Any is still the default and lets each shuffle choose. When nothing in the closet fits the one you picked, the page says so instead of quietly showing something else.',
+    body: 'In Color theory mode, a new menu on the outfit roulette lets you pick which palette the next look follows, like complementary, tonal, or neutrals + a pop. Any is still the default and lets each shuffle choose. When nothing in the closet fits the one you picked yet, the cards clear and a note suggests another theory, instead of quietly showing something else.',
   },
   {
     date: '2026-12-11',

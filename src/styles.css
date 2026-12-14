@@ -1734,7 +1734,26 @@ main,
   width: auto;
 }
 
-.palette-note.no-match strong {
-  font: inherit;
-  font-weight: 700;
+/* Kept pieces left on screen when nothing fits: normal card size, centered. */
+.reels.only-kept {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 240px));
+  justify-content: center;
+}
+
+/* In place of the cards when nothing fits the chosen color theory. */
+.no-match {
+  max-width: 520px;
+  margin: 10px auto 30px;
+}
+
+.no-match .paper {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.no-match p {
+  margin: 0;
+  font: 1.05rem var(--type);
 }

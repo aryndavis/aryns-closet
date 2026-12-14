@@ -89,6 +89,27 @@ export function theoryLook(items: Item[], shape: Shape, enabled: Set<Slot>, lock
   return { look, palette: theory }
 }
 
+/**
+ * One spin of the roulette, as the page shows it. With 'any' (or in Surprise me) it's shuffleLook. With a chosen theory
+ * it's theoryLook, and when nothing fits, the cards clear: the look keeps only the kept pieces (so they can still be let
+ * go), there's no palette, and `noMatch` names the theory so the page can say so.
+ */
+export function spinRoulette(
+  items: Item[],
+  shape: Shape,
+  enabled: Set<Slot>,
+  locked: Look,
+  previous: Look,
+  mode: Mode,
+  theory: LookColors | 'any',
+): { look: Look; palette: LookColors | null; noMatch: LookColors | null } {
+  if (mode === 'surprise' || theory === 'any') return { ...shuffleLook(items, shape, enabled, locked, previous, mode), noMatch: null }
+  const result = theoryLook(items, shape, enabled, locked, previous, theory)
+  if (result) return { ...result, noMatch: null }
+  const kept = Object.fromEntries(SLOT_ORDER[shape].filter((slot) => locked[slot] && (!OPTIONAL_SLOTS.includes(slot) || enabled.has(slot))).map((slot) => [slot, locked[slot]])) as Look
+  return { look: kept, palette: null, noMatch: theory }
+}
+
 /** Just the outfit from shuffleLook. */
 export const randomLook = (...args: Parameters<typeof shuffleLook>): Look => shuffleLook(...args).look
 

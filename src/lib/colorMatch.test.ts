@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { anchorHue, followsTheory, hexToHsl, hueGap, isNeutral, lookColors, PALETTES, paletteFit, pickPalette, THEORIES, theoryChoices, type LookColors, type Palette } from './colorMatch'
-import { pickWeights, randomLook, shuffleLook, theoryLook, type Slot } from './shuffle'
+import { pickWeights, randomLook, shuffleLook, spinRoulette, theoryLook, type Slot } from './shuffle'
 import type { Category, Item } from './types'
 
 const item = (id: string, category: Category, colorHex: string | null): Item => ({ id, category, name: id, colorHex, colorName: '', cutoutPath: null, notes: '', createdAt: '' })
@@ -323,5 +323,23 @@ describe('roulette with a chosen theory', () => {
     const blue = closet[5]
     for (let i = 0; i < 50; i++) expect(theoryLook(closet, 'separates', new Set<Slot>(), { bottom: blue }, {}, 'triadic')!.look.bottom!.id).toBe('blue pants')
     expect(theoryLook(closet, 'separates', new Set<Slot>(), { bottom: blue }, {}, 'tonal')).toBeNull()
+  })
+
+  it('clears the cards when nothing fits, keeping only kept pieces', () => {
+    const previous = { top: closet[0], bottom: closet[3], shoes: closet[7] }
+    expect(spinRoulette(closet, 'separates', new Set<Slot>(), {}, previous, 'match', 'square')).toEqual({ look: {}, palette: null, noMatch: 'square' })
+    const blue = closet[5]
+    expect(spinRoulette(closet, 'separates', new Set<Slot>(), { bottom: blue }, previous, 'match', 'tonal')).toEqual({ look: { bottom: blue }, palette: null, noMatch: 'tonal' })
+  })
+
+  it('a spin that fits has no message, and Any and Surprise me never miss', () => {
+    const fits = spinRoulette(closet, 'separates', new Set<Slot>(), {}, {}, 'match', 'complementary')
+    expect(fits.noMatch).toBeNull()
+    expect(fits.palette).toBe('complementary')
+    expect(Object.keys(fits.look)).toEqual(['top', 'bottom', 'shoes'])
+    expect(spinRoulette(closet, 'separates', new Set<Slot>(), {}, {}, 'match', 'any').noMatch).toBeNull()
+    const surprise = spinRoulette(closet, 'separates', new Set<Slot>(), {}, {}, 'surprise', 'square')
+    expect(surprise.noMatch).toBeNull()
+    expect(surprise.palette).toBeNull()
   })
 })
