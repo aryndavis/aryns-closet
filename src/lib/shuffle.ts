@@ -1,4 +1,4 @@
-import { lookColors, paletteFit, pickPalette, type LookColors } from './colorMatch'
+import { lookColors, paletteFit, pickPalette, theoryChoices, type LookColors } from './colorMatch'
 import type { Category, Item } from './types'
 
 export type Slot = 'jacket' | 'top' | 'bottom' | 'dress' | 'shoes' | 'accessory'
@@ -70,6 +70,23 @@ export function shuffleLook(
   // Same slot order as before, for anything that lists the look.
   const ordered = Object.fromEntries(slots.filter((slot) => look[slot]).map((slot) => [slot, look[slot]])) as Look
   return { look: ordered, palette: palette && lookColors(Object.values(ordered).map((item) => item!.colorHex), palette) }
+}
+
+/**
+ * Like shuffleLook in 'match' mode, but the look follows the chosen color theory exactly (see followsTheory). Kept
+ * pieces stay, and last time's pieces are less likely. Returns null when nothing in the closet fits the theory, so the
+ * page can say so rather than quietly showing a different one.
+ */
+export function theoryLook(items: Item[], shape: Shape, enabled: Set<Slot>, locked: Look, previous: Look, theory: LookColors): { look: Look; palette: LookColors } | null {
+  const slots = SLOT_ORDER[shape].filter((slot) => (!OPTIONAL_SLOTS.includes(slot) || enabled.has(slot)) && (locked[slot] || items.some((i) => i.category === slot)))
+  const options = slots.map((slot) => (locked[slot] ? [locked[slot]] : items.filter((i) => i.category === slot)))
+  const allowed = theoryChoices(
+    options.map((list) => list.map((item) => item.colorHex)),
+    theory,
+  )
+  if (!allowed) return null
+  const look = Object.fromEntries(slots.map((slot, i) => [slot, pick(allowed[i].map((index) => options[i][index]), previous[slot], () => 1)])) as Look
+  return { look, palette: theory }
 }
 
 /** Just the outfit from shuffleLook. */

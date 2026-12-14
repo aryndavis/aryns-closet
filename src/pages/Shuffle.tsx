@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon, Paper, RansomText, Sparkle, Sticker } from '../components/scrapbook'
-import { PALETTE_INFO, type LookColors } from '../lib/colorMatch'
-import { missingSlots, OPTIONAL_SLOTS, randomLook, shuffleLook, SLOT_ORDER, type Look, type Mode, type Shape, type Slot } from '../lib/shuffle'
+import { PALETTE_INFO, THEORIES, type LookColors, type Theory } from '../lib/colorMatch'
+import { missingSlots, OPTIONAL_SLOTS, randomLook, shuffleLook, theoryLook, SLOT_ORDER, type Look, type Mode, type Shape, type Slot } from '../lib/shuffle'
 import { CATEGORY_NAMES } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'
 
@@ -16,6 +16,10 @@ export default function Shuffle() {
   const [locked, setLocked] = useState<Look>({})
   // Color theory builds each look around a palette (steered by the pieces you keep); Surprise me is pure chance.
   const [mode, setMode] = useState<Mode>('match')
+  // Which color theory to follow. Any lets each shuffle pick a palette; the others must be followed exactly.
+  const [theory, setTheory] = useState<Theory>('any')
+  // The theory nothing in the closet fits, so the page can say so instead of showing a different one.
+  const [noMatch, setNoMatch] = useState<LookColors | null>(null)
   const [first] = useState(() => shuffleLook(items, 'separates', new Set(['jacket', 'accessory']), {}, {}, 'match'))
   const [look, setLook] = useState<Look>(first.look)
   const [palette, setPalette] = useState<LookColors | null>(first.palette)
@@ -24,9 +28,19 @@ export default function Shuffle() {
 
   useEffect(() => () => window.clearInterval(timer.current), [])
 
-  const shuffle = (nextShape = shape, nextEnabled = enabled, nextMode = mode) => {
+  const shuffle = (nextShape = shape, nextEnabled = enabled, nextMode = mode, nextTheory = theory) => {
     window.clearInterval(timer.current)
-    const { look: final, palette: nextPalette } = shuffleLook(items, nextShape, nextEnabled, locked, look, nextMode)
+    const result =
+      nextMode === 'match' && nextTheory !== 'any'
+        ? theoryLook(items, nextShape, nextEnabled, locked, look, nextTheory)
+        : shuffleLook(items, nextShape, nextEnabled, locked, look, nextMode)
+    if (!result) {
+      setSpinning(false)
+      setNoMatch(nextTheory as LookColors)
+      return
+    }
+    setNoMatch(null)
+    const { look: final, palette: nextPalette } = result
     if (reduceMotion()) {
       setLook(final)
       setPalette(nextPalette)
@@ -75,6 +89,26 @@ export default function Shuffle() {
             Surprise me
           </button>
         </div>
+        {mode === 'match' && (
+          <div className="theory-picker">
+            <label htmlFor="color-theory">Color theory</label>
+            <select
+              id="color-theory"
+              value={theory}
+              onChange={(e) => {
+                const next = e.target.value as Theory
+                setTheory(next)
+                shuffle(shape, enabled, mode, next)
+              }}
+            >
+              {THEORIES.map((choice) => (
+                <option key={choice} value={choice}>
+                  {choice === 'any' ? 'Any' : PALETTE_INFO[choice].name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {OPTIONAL_SLOTS.map((slot) => (
           <label key={slot} className="toggle">
             <input
@@ -93,13 +127,28 @@ export default function Shuffle() {
         ))}
       </div>
 
-      {palette && items.length > 0 && (
+      {noMatch && items.length > 0 ? (
+        <p className="palette-note no-match" role="status">
+          {Object.values(locked).some(Boolean) ? (
+            <span>
+              No outfit with the pieces you’re keeping fits <strong>{PALETTE_INFO[noMatch].name}</strong>. Try another color theory, let go of a kept piece, or pick Any.
+            </span>
+          ) : (
+            <span>
+              No outfit in the closet fits <strong>{PALETTE_INFO[noMatch].name}</strong> yet. Try another color theory, or pick Any.
+            </span>
+          )}
+        </p>
+      ) : (
+        palette &&
+        items.length > 0 && (
         <p className="palette-note" aria-live="polite">
           <Sparkle className="palette-sparkle" />
           <span>
             <strong>{PALETTE_INFO[palette].name}</strong>: {PALETTE_INFO[palette].about}
           </span>
         </p>
+        )
       )}
 
       {missing.length > 0 && (

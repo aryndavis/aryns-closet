@@ -1716,3 +1716,25 @@ main,
 .changelog-page .ransom {
   flex-wrap: nowrap;
 }
+
+/* The color theory picker on the roulette, sized to sit beside the tabs. */
+.theory-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.theory-picker label {
+  margin: 0;
+  font: 600 15px var(--round);
+}
+
+.theory-picker select {
+  width: auto;
+}
+
+.palette-note.no-match strong {
+  font: inherit;
+  font-weight: 700;
+}
