@@ -119,6 +119,38 @@ main {
   font-weight: 600;
 }
 
+/* Fixing a piece's color by hand, in the item's edit form. */
+.color-fix {
+  margin: 0 0 14px;
+  padding: 10px 12px 0;
+  border: 2px dashed rgba(43, 29, 47, 0.35);
+  border-radius: 12px;
+}
+
+.color-fix legend {
+  padding: 0 6px;
+  font: 600 15px var(--round);
+}
+
+.color-fix p {
+  margin: 0 0 10px;
+  font-size: 0.92rem;
+}
+
+.color-fix-fields {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 12px;
+  align-items: end;
+}
+
+.color-fix input[type='color'] {
+  width: 64px;
+  height: 42px;
+  padding: 3px;
+  cursor: pointer;
+}
+
 /* "Use a color swatch instead", under an item's edit form. */
 .cutout-fix {
   margin-top: 18px;

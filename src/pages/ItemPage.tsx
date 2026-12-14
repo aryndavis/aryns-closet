@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Paper, Polaroid, Sparkle, Sticker, Tape } from '../components/scrapbook'
 import { formatDate } from '../lib/dates'
+import { colorEdit, MAX_COLOR_NAME, suggestColorName } from '../lib/itemColor'
 import { CATEGORIES, CATEGORY_NAMES, type Category } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'
 import { useToasts } from '../state/Toasts'
@@ -16,17 +17,23 @@ export default function ItemPage() {
   const [name, setName] = useState(item?.name ?? '')
   const [category, setCategory] = useState<Category>(item?.category ?? 'top')
   const [notes, setNotes] = useState(item?.notes ?? '')
+  // The color picker needs a value even for a piece with no saved color; that gray is only saved if it's changed.
+  const [colorHex, setColorHex] = useState(item?.colorHex ?? '#808080')
+  const [colorLabel, setColorLabel] = useState(item?.colorName ?? '')
+  const [colorTouched, setColorTouched] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [confirmSwatch, setConfirmSwatch] = useState(false)
 
   if (!item) return <NotFound what="item" />
   const worn = outfitsWithItem(item.id).sort((a, b) => b.wornOn.localeCompare(a.wornOn))
-  const dirty = name !== item.name || category !== item.category || notes !== item.notes
+  const color = colorTouched ? colorEdit(item, colorHex, colorLabel) : {}
+  const dirty = name !== item.name || category !== item.category || notes !== item.notes || Object.keys(color).length > 0
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
     try {
-      await updateItem(item.id, { name: name.trim().slice(0, 120), category, notes: notes.trim().slice(0, 1000) })
+      await updateItem(item.id, { name: name.trim().slice(0, 120), category, notes: notes.trim().slice(0, 1000), ...color })
+      setColorTouched(false)
       notify({ tone: 'info', title: 'Saved', message: `${name.trim() || CATEGORY_NAMES[category]} updated.` })
     } catch (e) {
       notify({ tone: 'error', title: 'Couldn’t save changes', message: (e as Error).message })
@@ -74,6 +81,35 @@ export default function ItemPage() {
                     ))}
                   </select>
                 </label>
+                <fieldset className="color-fix">
+                  <legend>Color</legend>
+                  <p>If the scanner got the color wrong, pick the right one. Outfit roulette uses it for color theory.</p>
+                  <div className="color-fix-fields">
+                    <label>
+                      <span>Pick a color</span>
+                      <input
+                        type="color"
+                        value={colorHex}
+                        onChange={(e) => {
+                          setColorHex(e.target.value)
+                          setColorLabel(suggestColorName(e.target.value))
+                          setColorTouched(true)
+                        }}
+                      />
+                    </label>
+                    <label>
+                      <span>Color name</span>
+                      <input
+                        value={colorLabel}
+                        maxLength={MAX_COLOR_NAME}
+                        onChange={(e) => {
+                          setColorLabel(e.target.value)
+                          setColorTouched(true)
+                        }}
+                      />
+                    </label>
+                  </div>
+                </fieldset>
                 <label>
                   <span>Notes</span>
                   <textarea value={notes} maxLength={1000} rows={3} onChange={(e) => setNotes(e.target.value)} placeholder="thrifted! dry clean only. goes with everything." />

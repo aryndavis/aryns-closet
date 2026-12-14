@@ -65,7 +65,8 @@ export interface SaveOutfitInput {
   existingItemIds: string[]
 }
 
-export type ItemPatch = Pick<Item, 'category' | 'name' | 'notes'>
+/** An edit to a piece. The color is optional: leave it out to keep the one the scanner (or an earlier edit) gave it. */
+export type ItemPatch = Pick<Item, 'category' | 'name' | 'notes'> & Partial<Pick<Item, 'colorHex' | 'colorName'>>
 
 export type OutfitPatch = Pick<Outfit, 'wornOn' | 'caption'>
 

@@ -10,6 +10,7 @@ A Bratz-meets-scrapbook digital closet: an open scrapbook on a desk, with glossy
   - Runs entirely in your browser (see below).
 - **Review before saving:** fix categories (the scanner sometimes mixes up jackets and tops), rename pieces, skip any, or say "this is already in my closet" to tag an existing item instead of duplicating it.
 - **Closet:** every piece as a sticker, filtered by category, with how many times you've worn it.
+- **Fix a piece's color:** if the scanner reads a color wrong, pick the right one (and its name) on the item page. Outfit roulette uses the fixed color.
 - **Fix a bad cutout:** if the scanner makes a mess of a piece (dark clothes on a dark background are the usual culprit), swap its sticker for a color swatch from the item page.
 - **Changelog:** the big changes to the closet, newest first. New entries go in `src/lib/changelog.ts`.
 - **Outfit roulette:** a random top + bottom (or dress) + shoes, optionally with a jacket and an accessory. Lock pieces you like and shuffle the rest. In **Color theory** mode, each shuffle picks a palette (tonal, analogous, complementary, split complementary, triadic, square, neutrals + a pop, or a clash on purpose), steered by the pieces you keep, and names it on the page. Pick one from the **Color theory** menu to make every shuffle follow it exactly, or leave it on **Any**. If nothing in the closet fits the one you picked, the cards clear and a note says so, with ideas for what to try next. **Surprise me** is pure chance.
