@@ -161,7 +161,10 @@ export function supabaseStore(client: SupabaseClient): ClosetStore {
     },
 
     async updateItem(id, patch) {
-      const { data, error } = await client.from('items').update({ category: patch.category, name: patch.name, notes: patch.notes }).eq('id', id).select(itemColumns).single()
+      const row: Partial<ItemRow> = { category: patch.category, name: patch.name, notes: patch.notes }
+      if (patch.colorHex !== undefined) row.color_hex = patch.colorHex
+      if (patch.colorName !== undefined) row.color_name = patch.colorName
+      const { data, error } = await client.from('items').update(row).eq('id', id).select(itemColumns).single()
       fail(error)
       return fromItem(data as unknown as ItemRow)
     },

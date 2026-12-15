@@ -98,7 +98,8 @@ export function demoStore(): ClosetStore {
       const data = await read()
       const existing = data.outfits.find((o) => o.id === id)
       if (!existing) throw new Error('Outfit not found.')
-      const updated = { ...existing, ...patch }
+      // A color left out of the patch keeps the piece's current one.
+      const updated = { ...existing, ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) }
       await write({ ...data, outfits: data.outfits.map((o) => (o.id === id ? updated : o)) })
       return updated
     },
@@ -113,7 +114,8 @@ export function demoStore(): ClosetStore {
       const data = await read()
       const existing = data.items.find((i) => i.id === id)
       if (!existing) throw new Error('Item not found.')
-      const updated = { ...existing, ...patch }
+      // A color left out of the patch keeps the piece's current one.
+      const updated = { ...existing, ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) }
       await write({ ...data, items: data.items.map((i) => (i.id === id ? updated : i)) })
       return updated
     },

@@ -98,6 +98,29 @@ describe.each(implementations)('%s', (_name, makeStore) => {
     expect(data.items.find((i) => i.id === items[0].id)?.name).toBe('varsity')
   })
 
+  it('fixes a piece’s color by hand, and keeps it when an edit leaves the color out', async () => {
+    const { items } = await store.saveOutfit(outfitInput())
+    const jacket = items[0]
+
+    const fixed = await store.updateItem(jacket.id, { category: 'jacket', name: 'letterman', notes: '', colorHex: '#7b1e2b', colorName: 'burgundy' })
+    const renamed = await store.updateItem(jacket.id, { category: 'jacket', name: 'varsity', notes: '' })
+    const saved = (await store.load()).items.find((i) => i.id === jacket.id)
+
+    expect(fixed).toMatchObject({ colorHex: '#7b1e2b', colorName: 'burgundy' })
+    expect(renamed).toMatchObject({ name: 'varsity', colorHex: '#7b1e2b', colorName: 'burgundy' })
+    expect(saved).toMatchObject({ name: 'varsity', colorHex: '#7b1e2b', colorName: 'burgundy' })
+  })
+
+  it('gives a piece with no color a color', async () => {
+    const { items } = await store.saveOutfit(outfitInput())
+    const shoes = items[1]
+    expect(shoes.colorHex).toBeNull()
+
+    await store.updateItem(shoes.id, { category: 'shoes', name: 'tabis', notes: '', colorHex: '#5a1a1a', colorName: 'dark red' })
+
+    expect((await store.load()).items.find((i) => i.id === shoes.id)).toMatchObject({ colorHex: '#5a1a1a', colorName: 'dark red' })
+  })
+
   it('deleting an outfit keeps its pieces but removes its photo and tags', async () => {
     const { outfit } = await store.saveOutfit(outfitInput())
 
