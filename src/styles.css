@@ -1716,3 +1716,44 @@ main,
 .changelog-page .ransom {
   flex-wrap: nowrap;
 }
+
+/* The color theory picker on the roulette, sized to sit beside the tabs. */
+.theory-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.theory-picker label {
+  margin: 0;
+  font: 600 15px var(--round);
+}
+
+.theory-picker select {
+  width: auto;
+}
+
+/* Kept pieces left on screen when nothing fits: normal card size, centered. */
+.reels.only-kept {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 240px));
+  justify-content: center;
+}
+
+/* In place of the cards when nothing fits the chosen color theory. */
+.no-match {
+  max-width: 520px;
+  margin: 10px auto 30px;
+}
+
+.no-match .paper {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.no-match p {
+  margin: 0;
+  font: 1.05rem var(--type);
+}

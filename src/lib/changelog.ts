@@ -10,6 +10,11 @@ export interface Change {
 
 export const CHANGES: Change[] = [
   {
+    date: '2026-12-14',
+    title: 'Pick the color theory for a shuffle',
+    body: 'In Color theory mode, a new menu on the outfit roulette lets you pick which palette the next look follows, like complementary, tonal, or neutrals + a pop. Any is still the default and lets each shuffle choose. When nothing in the closet fits the one you picked yet, the cards clear and a note suggests another theory, instead of quietly showing something else.',
+  },
+  {
     date: '2026-12-11',
     title: 'Outfit roulette knows color theory',
     body: 'Each shuffle now builds the look around a palette from the color wheel: tonal, analogous, complementary, split complementary, triadic, square, neutrals with one pop of color, or a clash on purpose. The pieces I keep steer the palette, and the page names it, so a pink top with green cargos reads as a choice. Surprise me still picks at random.',

@@ -12,7 +12,7 @@ A Bratz-meets-scrapbook digital closet: an open scrapbook on a desk, with glossy
 - **Closet:** every piece as a sticker, filtered by category, with how many times you've worn it.
 - **Fix a bad cutout:** if the scanner makes a mess of a piece (dark clothes on a dark background are the usual culprit), swap its sticker for a color swatch from the item page.
 - **Changelog:** the big changes to the closet, newest first. New entries go in `src/lib/changelog.ts`.
-- **Outfit roulette:** a random top + bottom (or dress) + shoes, optionally with a jacket and an accessory. Lock pieces you like and shuffle the rest. In **Color theory** mode, each shuffle picks a palette (tonal, analogous, complementary, split complementary, triadic, square, neutrals + a pop, or a clash on purpose), steered by the pieces you keep, and names it on the page. **Surprise me** is pure chance.
+- **Outfit roulette:** a random top + bottom (or dress) + shoes, optionally with a jacket and an accessory. Lock pieces you like and shuffle the rest. In **Color theory** mode, each shuffle picks a palette (tonal, analogous, complementary, split complementary, triadic, square, neutrals + a pop, or a clash on purpose), steered by the pieces you keep, and names it on the page. Pick one from the **Color theory** menu to make every shuffle follow it exactly, or leave it on **Any**. If nothing in the closet fits the one you picked, the cards clear and a note says so, with ideas for what to try next. **Surprise me** is pure chance.
 
 Built with React, TypeScript and Vite. Uses [Supabase](https://supabase.com) for login, data and private photo storage, and [Transformers.js](https://github.com/huggingface/transformers.js) for on-device clothing segmentation.
 
@@ -28,7 +28,7 @@ Taken in demo mode from the production build at 1280×800, using a free [Unsplas
 | **Outfit page** | **Item page (with the color-swatch fix)** |
 | ![An outfit and its pieces](docs/screenshots/outfit.jpg) | ![A single clothing item](docs/screenshots/item.jpg) |
 | **Shuffle (outfit roulette)** | **Changelog** |
-| ![Outfit roulette](docs/screenshots/shuffle.jpg) | ![The changelog, newest first, on notebook pages](docs/screenshots/changelog.jpg) |
+| ![Outfit roulette with the Color theory menu set to Any](docs/screenshots/shuffle.jpg) | ![The changelog, newest first, on notebook pages](docs/screenshots/changelog.jpg) |
 
 ## Run it
 
@@ -51,7 +51,7 @@ Every pull request runs lint, type-check, tests and a build in GitHub Actions (`
 - **Storage contract** (`src/lib/store.contract.test.ts`): the demo store and the Supabase store pass the same suite (save, load, photo links, edit, delete, missing records). The Supabase store runs against an in-memory fake client (`src/test/fakeSupabase.ts`), including rollback when a save fails partway, and loading closets bigger than one page (the fake enforces Supabase's row limit and, like Postgres, returns tied rows in no set order).
 - **Photo dates** (`src/lib/photoDate.ts`): reading the date taken from JPEG, PNG and WebP metadata in both byte orders, falling back sensibly, and ignoring future, blank or impossible dates and broken files without errors.
 - **Outfit shuffle, colors and dates.**
-- **Color theory** (`src/lib/colorMatch.test.ts`): neutrals (including cream, camel and denim), where each palette sits on the color wheel, kept pieces steering the palette, every palette coming up, and Surprise me staying random.
+- **Color theory** (`src/lib/colorMatch.test.ts`): neutrals (including cream, camel and denim), where each palette sits on the color wheel, kept pieces steering the palette, every palette coming up, and Surprise me staying random. A chosen theory is followed exactly (including hues that wrap around red, single pieces, and pieces with no color), and when nothing fits a theory, the cards clear (except kept pieces).
 - **Closet state** (`src/state/closetData.test.ts`): loading and clearing, saving an outfit with its new pieces, edits and deletes (deleting also drops the tags), and renewed photo links merging with ones made since.
 
 The first `dev` or `build` runs `scripts/fetch-model.mjs`. It downloads the clothing model (about 15 MB) from Hugging Face at a pinned revision, checks each file's SHA-256, and copies the ONNX Runtime WebAssembly files into `public/`. Both folders are gitignored.

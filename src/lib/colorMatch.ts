@@ -118,3 +118,108 @@ export function lookColors(colors: (string | null)[], palette: Palette): LookCol
   const colorful = colors.filter((hex) => !isNeutral(hex)).length
   return colorful === 0 ? 'neutrals' : colorful === 1 ? 'pop' : palette
 }
+
+/** A color theory you can choose on the page, or 'any' to let each shuffle pick a palette like before. */
+export type Theory = LookColors | 'any'
+
+/** The choices, in the order the page lists them. */
+export const THEORIES: Theory[] = ['any', 'tonal', 'analogous', 'complementary', 'split', 'triadic', 'square', 'pop', 'neutrals', 'clash']
+
+// How far (in degrees) a color can sit from one of its palette's spots and still count as on it.
+const SPOT_TOLERANCE = 20
+
+// What a look needs to follow a theory exactly: its colorful pieces all sit on the palette's spots, they cover at
+// least `spots` of them (the anchor's spot always among them), and there are between `min` and `max` of them.
+const RULES: Record<LookColors, { offsets: number[]; spots: number; min: number; max: number }> = {
+  neutrals: { offsets: [], spots: 0, min: 0, max: 0 },
+  pop: { offsets: [0], spots: 1, min: 1, max: 1 },
+  tonal: { offsets: [0], spots: 1, min: 2, max: Infinity },
+  analogous: { offsets: OFFSETS.analogous, spots: 2, min: 2, max: Infinity },
+  complementary: { offsets: OFFSETS.complementary, spots: 2, min: 2, max: Infinity },
+  split: { offsets: OFFSETS.split, spots: 3, min: 3, max: Infinity },
+  triadic: { offsets: OFFSETS.triadic, spots: 3, min: 3, max: Infinity },
+  square: { offsets: OFFSETS.square, spots: 4, min: 4, max: Infinity },
+  clash: { offsets: OFFSETS.clash, spots: 2, min: 2, max: Infinity },
+}
+
+/** Which of the offsets a hue sits on (the nearest one), measured from the anchor, or -1 if it's on none of them. */
+function spotOf(hue: number, anchor: number, offsets: number[]): number {
+  let best = -1
+  let bestGap = Infinity
+  offsets.forEach((offset, i) => {
+    const gap = hueGap(hue, anchor + offset)
+    if (gap <= SPOT_TOLERANCE && gap < bestGap) [best, bestGap] = [i, gap]
+  })
+  return best
+}
+
+/** Whether a look's spots (one per colorful piece, from spotOf) meet the theory's rule. */
+function meetsRule(spots: number[], theory: LookColors): boolean {
+  const rule = RULES[theory]
+  const covered = new Set(spots)
+  return spots.length >= rule.min && spots.length <= rule.max && !covered.has(-1) && (rule.max === 0 || covered.has(0)) && covered.size >= rule.spots
+}
+
+/**
+ * Whether a finished look follows a color theory exactly, not just loosely. Neutrals (including pieces with no saved
+ * color) never count against it. Its colorful pieces all have to sit on the palette's spots, anchored on one of them:
+ * complementary needs both sides of the wheel, triadic all three spots, and so on. 'any' accepts every look.
+ */
+export function followsTheory(colors: (string | null)[], theory: Theory): boolean {
+  if (theory === 'any') return true
+  const hues = colors.filter((hex) => !isNeutral(hex)).map((hex) => hexToHsl(hex)!.h)
+  if (!hues.length) return meetsRule([], theory)
+  return hues.some((anchor) => meetsRule(hues.map((hue) => spotOf(hue, anchor, RULES[theory].offsets)), theory))
+}
+
+const NEUTRAL = -2
+
+/**
+ * Finds a way to fill a look so it follows a color theory exactly. Each slot lists the colors of the pieces it could
+ * hold (a kept piece is a slot with one choice). Returns, for each slot, the indexes of the pieces it may use, picked
+ * at random from every way the theory can be met, or null when nothing in the closet makes it work. Any one allowed
+ * piece per slot gives a look that passes followsTheory.
+ */
+export function theoryChoices(slots: (string | null)[][], theory: LookColors, random = Math.random): number[][] | null {
+  if (!slots.length || slots.some((options) => !options.length)) return null
+  const hues = slots.map((options) => options.map((hex) => (isNeutral(hex) ? null : hexToHsl(hex)!.h)))
+  const { offsets } = RULES[theory]
+  const ways: number[][][] = []
+
+  // Sorts each slot's pieces into groups: neutral, or the palette spot they sit on. Pieces on no spot are left out.
+  // With an anchor, that piece is pinned into its slot, so the anchor is really in the look.
+  const groupSlots = (anchor: { hue: number; slot: number; index: number } | null) =>
+    hues.map((options, slot) => {
+      const groups = new Map<number, number[]>()
+      options.forEach((hue, i) => {
+        if (anchor?.slot === slot && anchor.index !== i) return
+        const group = hue === null ? NEUTRAL : anchor ? spotOf(hue, anchor.hue, offsets) : -1
+        if (group !== -1) groups.set(group, [...(groups.get(group) ?? []), i])
+      })
+      return groups
+    })
+
+  // Tries every combination of groups across the slots, and keeps the ones that meet the rule.
+  const collect = (groups: Map<number, number[]>[]) => {
+    const walk = (slot: number, picked: number[]) => {
+      if (slot === groups.length) {
+        if (meetsRule(picked.filter((group) => group !== NEUTRAL), theory)) ways.push(picked.map((group, i) => groups[i].get(group)!))
+        return
+      }
+      for (const group of groups[slot].keys()) walk(slot + 1, [...picked, group])
+    }
+    walk(0, [])
+  }
+
+  if (RULES[theory].max === 0) collect(groupSlots(null))
+  else {
+    hues.forEach((options, slot) =>
+      options.forEach((hue, index) => {
+        if (hue !== null) collect(groupSlots({ hue, slot, index }))
+      }),
+    )
+  }
+
+  if (!ways.length) return null
+  return ways[Math.min(Math.floor(random() * ways.length), ways.length - 1)]
+}

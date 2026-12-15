@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { anchorHue, hexToHsl, hueGap, isNeutral, lookColors, PALETTES, paletteFit, pickPalette, type Palette } from './colorMatch'
-import { pickWeights, randomLook, shuffleLook, type Slot } from './shuffle'
+import { anchorHue, followsTheory, hexToHsl, hueGap, isNeutral, lookColors, PALETTES, paletteFit, pickPalette, THEORIES, theoryChoices, type LookColors, type Palette } from './colorMatch'
+import { pickWeights, randomLook, shuffleLook, spinRoulette, theoryLook, type Slot } from './shuffle'
 import type { Category, Item } from './types'
 
 const item = (id: string, category: Category, colorHex: string | null): Item => ({ id, category, name: id, colorHex, colorName: '', cutoutPath: null, notes: '', createdAt: '' })
@@ -167,5 +167,179 @@ describe('color theory mode', () => {
     expect(pickWeights([teal, orange], orange)).toEqual({ pool: [teal], weights: [1] })
     expect(pickWeights([orange], orange)).toEqual({ pool: [orange], weights: [1] })
     expect(pickWeights([orange], orange, () => 0.5)).toEqual({ pool: [orange], weights: [0.5] })
+  })
+})
+
+describe('choosing a color theory', () => {
+  const red = '#ff0000' // 0°
+  const darkRed = '#990000' // 0°, darker
+  const orange = '#ff8000' // 30°
+  const rose = '#ff0080' // 330°
+  const offbeat = '#ffea00' // about 55°
+  const chartreuse = '#80ff00' // 90°
+  const green = '#00ff00' // 120°
+  const springGreen = '#00ff80' // 150°
+  const teal = '#00ffff' // 180°
+  const azure = '#0080ff' // 210°
+  const blue = '#0000ff' // 240°
+  const violet = '#8000ff' // 270°
+  const black = '#000000'
+  const white = '#ffffff'
+  const gray = '#808080'
+
+  it('lists Any first, then every palette and all neutrals', () => {
+    expect(THEORIES).toEqual(['any', 'tonal', 'analogous', 'complementary', 'split', 'triadic', 'square', 'pop', 'neutrals', 'clash'])
+  })
+
+  it('Any accepts every look', () => {
+    expect(followsTheory([], 'any')).toBe(true)
+    expect(followsTheory([red, offbeat, blue], 'any')).toBe(true)
+  })
+
+  it('tonal: two or more pieces in one color, light or dark', () => {
+    expect(followsTheory([red, darkRed, black], 'tonal')).toBe(true)
+    expect(followsTheory([red, orange], 'tonal')).toBe(false)
+    expect(followsTheory([red, black], 'tonal')).toBe(false)
+  })
+
+  it('analogous: neighbors on the wheel, not one color repeated', () => {
+    expect(followsTheory([red, orange], 'analogous')).toBe(true)
+    expect(followsTheory([rose, red, orange, white], 'analogous')).toBe(true)
+    expect(followsTheory([red, darkRed], 'analogous')).toBe(false)
+    expect(followsTheory([red, teal], 'analogous')).toBe(false)
+  })
+
+  it('complementary: both sides of the wheel, and nothing else', () => {
+    expect(followsTheory([red, teal], 'complementary')).toBe(true)
+    expect(followsTheory([red, darkRed, teal, gray], 'complementary')).toBe(true)
+    expect(followsTheory([red, blue], 'complementary')).toBe(false)
+    expect(followsTheory([red, teal, green], 'complementary')).toBe(false)
+  })
+
+  it('split complementary, triadic and square need every spot filled', () => {
+    expect(followsTheory([red, springGreen, azure], 'split')).toBe(true)
+    expect(followsTheory([red, springGreen], 'split')).toBe(false)
+    expect(followsTheory([red, teal], 'split')).toBe(false)
+    expect(followsTheory([red, green, blue], 'triadic')).toBe(true)
+    expect(followsTheory([red, blue], 'triadic')).toBe(false)
+    expect(followsTheory([red, chartreuse, teal, violet], 'square')).toBe(true)
+    expect(followsTheory([red, chartreuse, teal], 'square')).toBe(false)
+  })
+
+  it('neutrals + a pop: exactly one colorful piece', () => {
+    expect(followsTheory([red, black, white], 'pop')).toBe(true)
+    expect(followsTheory([red, darkRed], 'pop')).toBe(false)
+    expect(followsTheory([black, white], 'pop')).toBe(false)
+  })
+
+  it('all neutrals: black, white, gray and pieces with no saved color', () => {
+    expect(followsTheory([black, white, gray, null], 'neutrals')).toBe(true)
+    expect(followsTheory([null], 'neutrals')).toBe(true)
+    expect(followsTheory([red, black], 'neutrals')).toBe(false)
+  })
+
+  it('clash on purpose: colors about 55° apart, not neighbors', () => {
+    expect(followsTheory([red, offbeat], 'clash')).toBe(true)
+    expect(followsTheory([red, orange], 'clash')).toBe(false)
+  })
+
+  it('wraps around the wheel near red', () => {
+    const crimson = '#ff0040' // 345°
+    const scarlet = '#ff4000' // 15°
+    expect(Math.round(hexToHsl(crimson)!.h)).toBe(345)
+    expect(followsTheory([crimson, red], 'tonal')).toBe(true)
+    expect(followsTheory([crimson, scarlet], 'analogous')).toBe(true)
+    expect(followsTheory([crimson, '#00ffbf'], 'complementary')).toBe(true) // 345° and 165°
+    expect(followsTheory([rose, orange], 'analogous')).toBe(false) // 60° apart across red, with nothing in between
+  })
+
+  it('one piece: only neutrals + a pop (or all neutrals) can work', () => {
+    expect(theoryChoices([[red]], 'pop')).toEqual([[0]])
+    expect(theoryChoices([[red]], 'tonal')).toBeNull()
+    expect(theoryChoices([[red]], 'neutrals')).toBeNull()
+    expect(theoryChoices([[black]], 'neutrals')).toEqual([[0]])
+    expect(theoryChoices([[black]], 'pop')).toBeNull()
+  })
+
+  it('pieces with no saved color count as neutral', () => {
+    expect(theoryChoices([[null], [null]], 'neutrals')).toEqual([[0], [0]])
+    expect(theoryChoices([[null], [null]], 'pop')).toBeNull()
+    expect(theoryChoices([[red], [null]], 'pop')).toEqual([[0], [0]])
+  })
+
+  it('allows only the pieces that make the theory work', () => {
+    // Top: red or black. Bottom: teal, orange or white. Only red with teal is complementary.
+    expect(theoryChoices([[red, black], [teal, orange, white]], 'complementary')).toEqual([[0], [0]])
+    // Neutrals + a pop: the red top with the white bottom, or the black top with either colorful bottom.
+    const pops = new Set<string>()
+    for (const roll of [0, 0.2, 0.4, 0.6, 0.8, 0.99]) pops.add(JSON.stringify(theoryChoices([[red, black], [teal, orange, white]], 'pop', () => roll)))
+    expect([...pops].sort()).toEqual(['[[0],[2]]', '[[1],[0]]', '[[1],[1]]'])
+  })
+
+  it('says when nothing fits, instead of picking another theory', () => {
+    expect(theoryChoices([[red], [teal]], 'triadic')).toBeNull()
+    expect(theoryChoices([[red, orange], [black]], 'complementary')).toBeNull()
+    expect(theoryChoices([[red], []], 'pop')).toBeNull()
+    expect(theoryChoices([], 'pop')).toBeNull()
+  })
+})
+
+describe('roulette with a chosen theory', () => {
+  const closet = [
+    item('red top', 'top', '#ff0000'),
+    item('orange top', 'top', '#ff8000'),
+    item('white tee', 'top', '#ffffff'),
+    item('teal skirt', 'bottom', '#00c8c8'),
+    item('rose pants', 'bottom', '#ff0080'),
+    item('blue pants', 'bottom', '#0000ff'),
+    item('black jeans', 'bottom', '#111111'),
+    item('green shoes', 'shoes', '#00ff00'),
+    item('gray shoes', 'shoes', '#808080'),
+    item('burgundy shoes', 'shoes', '#800000'),
+  ]
+  const colors = (look: ReturnType<typeof randomLook>) => Object.values(look).map((piece) => piece!.colorHex)
+
+  it('every look follows the chosen theory exactly, and is named for it', () => {
+    for (const theory of ['tonal', 'analogous', 'complementary', 'triadic', 'pop', 'neutrals'] as LookColors[]) {
+      for (let i = 0; i < 100; i++) {
+        const result = theoryLook(closet, 'separates', new Set<Slot>(), {}, {}, theory)
+        expect(result, theory).not.toBeNull()
+        expect(Object.keys(result!.look)).toEqual(['top', 'bottom', 'shoes'])
+        expect(followsTheory(colors(result!.look), theory), theory).toBe(true)
+        expect(result!.palette).toBe(theory)
+        expect(lookColors(colors(result!.look), theory as Palette)).toBe(theory)
+      }
+    }
+  })
+
+  it('returns null when the closet can’t make the theory', () => {
+    // Square needs four colorful pieces, and a top, bottom and shoes is only three.
+    expect(theoryLook(closet, 'separates', new Set<Slot>(), {}, {}, 'square')).toBeNull()
+    // Nothing sits 150° or 210° from anything else here.
+    expect(theoryLook(closet, 'separates', new Set<Slot>(), {}, {}, 'split')).toBeNull()
+  })
+
+  it('keeps kept pieces, and says so when they rule the theory out', () => {
+    const blue = closet[5]
+    for (let i = 0; i < 50; i++) expect(theoryLook(closet, 'separates', new Set<Slot>(), { bottom: blue }, {}, 'triadic')!.look.bottom!.id).toBe('blue pants')
+    expect(theoryLook(closet, 'separates', new Set<Slot>(), { bottom: blue }, {}, 'tonal')).toBeNull()
+  })
+
+  it('clears the cards when nothing fits, keeping only kept pieces', () => {
+    const previous = { top: closet[0], bottom: closet[3], shoes: closet[7] }
+    expect(spinRoulette(closet, 'separates', new Set<Slot>(), {}, previous, 'match', 'square')).toEqual({ look: {}, palette: null, noMatch: 'square' })
+    const blue = closet[5]
+    expect(spinRoulette(closet, 'separates', new Set<Slot>(), { bottom: blue }, previous, 'match', 'tonal')).toEqual({ look: { bottom: blue }, palette: null, noMatch: 'tonal' })
+  })
+
+  it('a spin that fits has no message, and Any and Surprise me never miss', () => {
+    const fits = spinRoulette(closet, 'separates', new Set<Slot>(), {}, {}, 'match', 'complementary')
+    expect(fits.noMatch).toBeNull()
+    expect(fits.palette).toBe('complementary')
+    expect(Object.keys(fits.look)).toEqual(['top', 'bottom', 'shoes'])
+    expect(spinRoulette(closet, 'separates', new Set<Slot>(), {}, {}, 'match', 'any').noMatch).toBeNull()
+    const surprise = spinRoulette(closet, 'separates', new Set<Slot>(), {}, {}, 'surprise', 'square')
+    expect(surprise.noMatch).toBeNull()
+    expect(surprise.palette).toBeNull()
   })
 })

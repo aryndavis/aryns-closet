@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon, Paper, RansomText, Sparkle, Sticker } from '../components/scrapbook'
-import { PALETTE_INFO, type LookColors } from '../lib/colorMatch'
-import { missingSlots, OPTIONAL_SLOTS, randomLook, shuffleLook, SLOT_ORDER, type Look, type Mode, type Shape, type Slot } from '../lib/shuffle'
+import { PALETTE_INFO, THEORIES, type LookColors, type Theory } from '../lib/colorMatch'
+import { missingSlots, OPTIONAL_SLOTS, randomLook, shuffleLook, spinRoulette, SLOT_ORDER, type Look, type Mode, type Shape, type Slot } from '../lib/shuffle'
 import { CATEGORY_NAMES } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'
 
@@ -16,6 +16,10 @@ export default function Shuffle() {
   const [locked, setLocked] = useState<Look>({})
   // Color theory builds each look around a palette (steered by the pieces you keep); Surprise me is pure chance.
   const [mode, setMode] = useState<Mode>('match')
+  // Which color theory to follow. Any lets each shuffle pick a palette; the others must be followed exactly.
+  const [theory, setTheory] = useState<Theory>('any')
+  // The theory nothing in the closet fits, so the page can say so instead of showing a different one.
+  const [noMatch, setNoMatch] = useState<LookColors | null>(null)
   const [first] = useState(() => shuffleLook(items, 'separates', new Set(['jacket', 'accessory']), {}, {}, 'match'))
   const [look, setLook] = useState<Look>(first.look)
   const [palette, setPalette] = useState<LookColors | null>(first.palette)
@@ -24,9 +28,17 @@ export default function Shuffle() {
 
   useEffect(() => () => window.clearInterval(timer.current), [])
 
-  const shuffle = (nextShape = shape, nextEnabled = enabled, nextMode = mode) => {
+  const shuffle = (nextShape = shape, nextEnabled = enabled, nextMode = mode, nextTheory = theory) => {
     window.clearInterval(timer.current)
-    const { look: final, palette: nextPalette } = shuffleLook(items, nextShape, nextEnabled, locked, look, nextMode)
+    const { look: final, palette: nextPalette, noMatch: missed } = spinRoulette(items, nextShape, nextEnabled, locked, look, nextMode, nextTheory)
+    setNoMatch(missed)
+    if (missed) {
+      // Nothing fits: clear the cards (kept pieces stay, so they can be let go) and say so.
+      setSpinning(false)
+      setLook(final)
+      setPalette(null)
+      return
+    }
     if (reduceMotion()) {
       setLook(final)
       setPalette(nextPalette)
@@ -49,7 +61,8 @@ export default function Shuffle() {
   }
 
   const missing = missingSlots(items, shape)
-  const slots = SLOT_ORDER[shape].filter((slot) => !OPTIONAL_SLOTS.includes(slot) || enabled.has(slot))
+  // With no match, only kept pieces keep a card.
+  const slots = SLOT_ORDER[shape].filter((slot) => (!OPTIONAL_SLOTS.includes(slot) || enabled.has(slot)) && (!noMatch || look[slot]))
 
   return (
     <div className="shuffle-page">
@@ -75,6 +88,26 @@ export default function Shuffle() {
             Surprise me
           </button>
         </div>
+        {mode === 'match' && (
+          <div className="theory-picker">
+            <label htmlFor="color-theory">Color theory</label>
+            <select
+              id="color-theory"
+              value={theory}
+              onChange={(e) => {
+                const next = e.target.value as Theory
+                setTheory(next)
+                shuffle(shape, enabled, mode, next)
+              }}
+            >
+              {THEORIES.map((choice) => (
+                <option key={choice} value={choice}>
+                  {choice === 'any' ? 'Any' : PALETTE_INFO[choice].name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {OPTIONAL_SLOTS.map((slot) => (
           <label key={slot} className="toggle">
             <input
@@ -93,7 +126,7 @@ export default function Shuffle() {
         ))}
       </div>
 
-      {palette && items.length > 0 && (
+      {palette && !noMatch && items.length > 0 && (
         <p className="palette-note" aria-live="polite">
           <Sparkle className="palette-sparkle" />
           <span>
@@ -114,7 +147,27 @@ export default function Shuffle() {
         </p>
       )}
 
-      <ul className={`reels${spinning ? ' is-spinning' : ''}`} aria-live="polite">
+      {noMatch && items.length > 0 && (
+        <div className="no-match" role="status">
+          <Paper kind="sticky" tone="yellow" seed="no-match">
+            <Sparkle className="palette-sparkle" />
+            <p>
+              {Object.values(locked).some(Boolean) ? (
+                <>
+                  Nothing fits <strong>{PALETTE_INFO[noMatch].name}</strong> with the pieces you’re keeping. Let go of a kept piece, try another color theory, or pick Any.
+                </>
+              ) : (
+                <>
+                  Nothing in your closet fits <strong>{PALETTE_INFO[noMatch].name}</strong> yet. As you add more outfits, more color combos open up. For now, try another color theory or pick Any.
+                </>
+              )}
+            </p>
+            {canEdit && !Object.values(locked).some(Boolean) && <Link to="/add">Add an outfit →</Link>}
+          </Paper>
+        </div>
+      )}
+
+      <ul className={`reels${spinning ? ' is-spinning' : ''}${noMatch ? ' only-kept' : ''}`} aria-live="polite">
         {slots.map((slot) => {
           const item = look[slot]
           const isLocked = Boolean(locked[slot])
