@@ -214,3 +214,56 @@ export function assessItems(modelMasks: Map<string, Uint8Array>, w: number, h: n
   }
   return { visible, rejections }
 }
+
+/**
+ * Shrinks a mask by `radius` pixels on every side (a square erosion), so colors sampled from it skip the edge, where
+ * the model's mask spills onto skin, the background, or the next piece. Pixels outside the photo count as outside the
+ * mask. Uses a two-pass distance transform, so it costs the same for any radius.
+ */
+export function erodeMask(mask: Uint8Array, w: number, h: number, radius: number): Uint8Array {
+  if (radius <= 0) return mask.slice()
+  // How far each pixel is from the nearest pixel outside the mask (chessboard distance, capped at radius + 1).
+  const cap = radius + 1
+  const dist = new Uint16Array(w * h)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      if (!mask[i]) continue
+      const up = y > 0 ? dist[i - w] : 0
+      const left = x > 0 ? dist[i - 1] : 0
+      const upLeft = y > 0 && x > 0 ? dist[i - w - 1] : 0
+      const upRight = y > 0 && x < w - 1 ? dist[i - w + 1] : 0
+      dist[i] = Math.min(cap, 1 + Math.min(up, left, upLeft, upRight))
+    }
+  }
+  for (let y = h - 1; y >= 0; y--) {
+    for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x
+      if (!mask[i]) continue
+      const down = y < h - 1 ? dist[i + w] : 0
+      const right = x < w - 1 ? dist[i + 1] : 0
+      const downRight = y < h - 1 && x < w - 1 ? dist[i + w + 1] : 0
+      const downLeft = y < h - 1 && x > 0 ? dist[i + w - 1] : 0
+      dist[i] = Math.min(dist[i], 1 + Math.min(down, right, downRight, downLeft))
+    }
+  }
+  const eroded = new Uint8Array(w * h)
+  for (let i = 0; i < eroded.length; i++) if (dist[i] > radius) eroded[i] = 1
+  return eroded
+}
+
+/** How far (in pixels of the 640px scan) to shrink an item's mask before sampling its colors. See samplingMask. */
+export const SAMPLE_EROSION = 3
+
+/**
+ * The part of an item's mask to sample colors from: the mask shrunk by `radius` pixels, or by less when that would
+ * leave under a third of it (thin straps, belts, and small shoes). Falls back to the whole mask at radius 0.
+ */
+export function samplingMask(mask: Uint8Array, w: number, h: number, radius = SAMPLE_EROSION): Uint8Array {
+  const area = mask.reduce((sum, on) => sum + on, 0)
+  for (let r = radius; r > 0; r--) {
+    const eroded = erodeMask(mask, w, h, r)
+    if (eroded.reduce((sum, on) => sum + on, 0) * 3 >= area) return eroded
+  }
+  return mask.slice()
+}

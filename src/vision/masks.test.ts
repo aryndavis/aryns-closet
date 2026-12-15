@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EDGE_TOLERANCE, assessItems, attachParts, cleanMask, measure } from './masks'
+import { EDGE_TOLERANCE, SAMPLE_EROSION, assessItems, attachParts, cleanMask, erodeMask, measure, samplingMask } from './masks'
 
 // A 100×100 photo: 10,000 pixels, so 1 pixel = 0.0001 of the photo.
 const W = 100
@@ -181,5 +181,52 @@ describe('shoes with shorts', () => {
   it('keeps shoes below the shorts', () => {
     const labels = masks({ shorts: rects([35, 40, 65, 55]), shoe: rects([38, 88, 46, 94], [54, 88, 62, 94]) })
     expect(assessItems(labels, W, H).visible.map((v) => v.group.kind)).toEqual(['shorts', 'shoes'])
+  })
+})
+
+describe('erodeMask and samplingMask: sampling colors away from the edge', () => {
+  const count = (mask: Uint8Array) => mask.reduce((sum, on) => sum + on, 0)
+
+  it('shrinks a rectangle by the radius on every side', () => {
+    // A 40×40 square eroded by 3 leaves 34×34.
+    const eroded = erodeMask(rects([20, 20, 59, 59]), W, H, 3)
+    expect(count(eroded)).toBe(34 * 34)
+    expect(eroded).toEqual(rects([23, 23, 56, 56]))
+  })
+
+  it('leaves the mask alone at radius 0, and never changes the original', () => {
+    const mask = rects([10, 10, 19, 19])
+    const copy = erodeMask(mask, W, H, 0)
+    expect(copy).toEqual(mask)
+    expect(copy).not.toBe(mask)
+    erodeMask(mask, W, H, 2)
+    expect(count(mask)).toBe(100)
+  })
+
+  it('treats the photo border as outside the mask', () => {
+    expect(erodeMask(rects([0, 0, 9, 9]), W, H, 2)).toEqual(rects([2, 2, 7, 7]))
+  })
+
+  it('erases anything thinner than twice the radius', () => {
+    // A 5-pixel strap disappears at radius 3.
+    expect(count(erodeMask(rects([10, 10, 14, 80]), W, H, 3))).toBe(0)
+  })
+
+  it('drops a stray pixel stuck to the edge of a piece', () => {
+    expect(erodeMask(rects([20, 20, 59, 59], [60, 40, 60, 40]), W, H, 1)).toEqual(rects([21, 21, 58, 58]))
+  })
+
+  it('samplingMask erodes by 3 when enough of the piece is left', () => {
+    expect(SAMPLE_EROSION).toBe(3)
+    expect(count(samplingMask(rects([20, 20, 59, 59]), W, H))).toBe(34 * 34)
+  })
+
+  it('samplingMask backs off for thin pieces, and keeps the whole mask when nothing else works', () => {
+    // 12 wide: radius 3 leaves 6 of 12 columns (half), which is enough.
+    expect(count(samplingMask(rects([10, 10, 21, 89]), W, H))).toBe(6 * 74)
+    // 8 wide: radius 3 leaves 2 of 8 (a quarter), so it backs off to radius 2, which leaves 4 of 8.
+    expect(count(samplingMask(rects([10, 10, 17, 89]), W, H))).toBe(4 * 76)
+    // 2 wide: every radius erases it, so the whole mask is sampled.
+    expect(count(samplingMask(rects([10, 10, 11, 89]), W, H))).toBe(2 * 80)
   })
 })

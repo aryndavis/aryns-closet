@@ -2,7 +2,7 @@
 // Runs the clothing scanner off the main thread so the page stays responsive.
 import { env, pipeline, RawImage, type ImageSegmentationPipeline } from '@huggingface/transformers'
 import { colorName, dominantColor, toHex } from './colors'
-import { assessItems, type Box } from './masks'
+import { assessItems, samplingMask, type Box } from './masks'
 import modelConfig from './model.json'
 import type { Detection, ScanMessage, WorkerRequest } from './protocol'
 
@@ -151,13 +151,15 @@ async function scan(id: number, image: ImageBitmap) {
   const { visible, rejections } = assessItems(labelMasks, w, h)
   const detections: Detection[] = []
 
-  for (const { group, mask, area, share, box } of visible) {
-    // Sample up to ~3000 of the item's pixels for its main color.
-    const step = Math.max(1, Math.floor(area / 3000))
+  for (const { group, mask, share, box } of visible) {
+    // Sample up to ~3000 of the item's pixels for its main color, away from its edge, where the mask spills onto skin,
+    // the floor, or the next piece.
+    const inner = samplingMask(mask, w, h)
+    const step = Math.max(1, Math.floor(inner.reduce((sum, on) => sum + on, 0) / 3000))
     const samples: [number, number, number][] = []
     let seen = 0
-    for (let i = 0; i < mask.length; i++) {
-      if (!mask[i]) continue
+    for (let i = 0; i < inner.length; i++) {
+      if (!inner[i]) continue
       if (seen++ % step === 0) samples.push([pixels.data[i * 4], pixels.data[i * 4 + 1], pixels.data[i * 4 + 2]])
     }
     const color = dominantColor(samples)
