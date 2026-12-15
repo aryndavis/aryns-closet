@@ -111,6 +111,30 @@ describe.each(implementations)('%s', (_name, makeStore) => {
     expect(saved).toMatchObject({ name: 'varsity', colorHex: '#7b1e2b', colorName: 'burgundy' })
   })
 
+  it('saves whether a piece is patterned, and its pattern colors', async () => {
+    const { items } = await store.saveOutfit(
+      outfitInput({
+        newItems: [
+          { category: 'top', name: 'striped top', colorHex: '#18160f', colorName: 'black', cutout: png(), patterned: true, patternColors: ['#18160f', '#b2aa9c'] },
+          { category: 'bottom', name: 'jeans', colorHex: '#3d4f6b', colorName: 'denim', cutout: png(), patterned: false, patternColors: [] },
+          { category: 'shoes', name: 'tabis', colorHex: null, colorName: '', cutout: null },
+        ],
+      }),
+    )
+    const loaded = (await store.load()).items
+    const find = (name: string) => loaded.find((i) => i.name === name)!
+    expect(find('striped top')).toMatchObject({ patterned: true, patternColors: ['#18160f', '#b2aa9c'] })
+    expect(find('jeans')).toMatchObject({ patterned: false, patternColors: [] })
+    // Not checked yet: null, not false, so the page can tell "solid" from "never looked".
+    expect(find('tabis')).toMatchObject({ patterned: null, patternColors: [] })
+
+    // Marked by hand, and the mark survives an edit that leaves the pattern out.
+    const jeans = items.find((i) => i.name === 'jeans')!
+    await store.updateItem(jeans.id, { category: 'bottom', name: 'jeans', notes: '', patterned: true, patternColors: [] })
+    await store.updateItem(jeans.id, { category: 'bottom', name: 'old jeans', notes: '' })
+    expect((await store.load()).items.find((i) => i.id === jeans.id)).toMatchObject({ name: 'old jeans', patterned: true, patternColors: [] })
+  })
+
   it('gives a piece with no color a color', async () => {
     const { items } = await store.saveOutfit(outfitInput())
     const shoes = items[1]

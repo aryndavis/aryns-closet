@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Paper, Polaroid, Sparkle, Sticker, Tape } from '../components/scrapbook'
 import { formatDate } from '../lib/dates'
-import { colorEdit, MAX_COLOR_NAME, suggestColorName } from '../lib/itemColor'
+import { colorEdit, describePattern, MAX_COLOR_NAME, suggestColorName } from '../lib/itemColor'
+import { checkCutoutPattern } from '../lib/readCutout'
 import { CATEGORIES, CATEGORY_NAMES, type Category } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'
 import { useToasts } from '../state/Toasts'
@@ -21,19 +22,45 @@ export default function ItemPage() {
   const [colorHex, setColorHex] = useState(item?.colorHex ?? '#808080')
   const [colorLabel, setColorLabel] = useState(item?.colorName ?? '')
   const [colorTouched, setColorTouched] = useState(false)
+  // Patterned or not, and the pattern's colors. Checking the cutout fills these in; saving keeps them.
+  const [patterned, setPatterned] = useState(Boolean(item?.patterned))
+  const [patternColors, setPatternColors] = useState<string[]>(item?.patternColors ?? [])
+  const [patternNote, setPatternNote] = useState('')
+  const [checking, setChecking] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [confirmSwatch, setConfirmSwatch] = useState(false)
 
   if (!item) return <NotFound what="item" />
   const worn = outfitsWithItem(item.id).sort((a, b) => b.wornOn.localeCompare(a.wornOn))
   const color = colorTouched ? colorEdit(item, colorHex, colorLabel) : {}
-  const dirty = name !== item.name || category !== item.category || notes !== item.notes || Object.keys(color).length > 0
+  const patternChanged = patterned !== Boolean(item.patterned) || patternColors.join() !== (item.patternColors ?? []).join()
+  const pattern = patternChanged ? { patterned, patternColors: patterned ? patternColors : [] } : {}
+  const dirty = name !== item.name || category !== item.category || notes !== item.notes || Object.keys(color).length > 0 || patternChanged
+  const patternLabel = describePattern(item)
+
+  const checkPattern = async () => {
+    const url = imageUrl(item.cutoutPath)
+    if (!url) return
+    setChecking(true)
+    try {
+      const reading = await checkCutoutPattern(url)
+      setPatterned(reading.patterned)
+      setPatternColors(reading.colors)
+      const found = describePattern({ patterned: reading.patterned, patternColors: reading.colors })
+      setPatternNote(found ? `Looks patterned (${found.replace('Patterned: ', '')}). Save to keep it.` : 'Looks solid. Save to keep it.')
+    } catch (e) {
+      setPatternNote((e as Error).message)
+    } finally {
+      setChecking(false)
+    }
+  }
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
     try {
-      await updateItem(item.id, { name: name.trim().slice(0, 120), category, notes: notes.trim().slice(0, 1000), ...color })
+      await updateItem(item.id, { name: name.trim().slice(0, 120), category, notes: notes.trim().slice(0, 1000), ...color, ...pattern })
       setColorTouched(false)
+      setPatternNote('')
       notify({ tone: 'info', title: 'Saved', message: `${name.trim() || CATEGORY_NAMES[category]} updated.` })
     } catch (e) {
       notify({ tone: 'error', title: 'Couldn’t save changes', message: (e as Error).message })
@@ -57,6 +84,7 @@ export default function ItemPage() {
           <p className="item-meta">
             {CATEGORY_NAMES[item.category]} · {item.colorName && `${item.colorName} · `}worn {worn.length}×
           </p>
+          {patternLabel && <p className="item-pattern">{patternLabel}</p>}
           {!canEdit ? (
             item.notes && (
               <p className="note-card">
@@ -109,6 +137,31 @@ export default function ItemPage() {
                       />
                     </label>
                   </div>
+                </fieldset>
+                <fieldset className="color-fix">
+                  <legend>Pattern</legend>
+                  <p>Patterned pieces go with neutrals or their own colors in outfit roulette.</p>
+                  <label className="toggle">
+                    <input
+                      type="checkbox"
+                      checked={patterned}
+                      onChange={(e) => {
+                        setPatterned(e.target.checked)
+                        setPatternNote('')
+                      }}
+                    />
+                    <span>Patterned (stripes, a print, or color blocking)</span>
+                  </label>
+                  {item.cutoutPath && (
+                    <button type="button" className="soft-button" onClick={checkPattern} disabled={checking}>
+                      {checking ? 'Checking…' : 'Check the cutout for a pattern'}
+                    </button>
+                  )}
+                  {patternNote && (
+                    <p className="pattern-note" role="status">
+                      {patternNote}
+                    </p>
+                  )}
                 </fieldset>
                 <label>
                   <span>Notes</span>

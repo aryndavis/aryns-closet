@@ -87,7 +87,18 @@ export function demoStore(): ClosetStore {
         const id = newId()
         const cutoutPath = newItem.cutout ? `demo/items/${id}.png` : null
         if (newItem.cutout && cutoutPath) await putBlob(cutoutPath, newItem.cutout)
-        items.push({ id, category: newItem.category, name: newItem.name, colorHex: newItem.colorHex, colorName: newItem.colorName, cutoutPath, notes: '', createdAt: now() })
+        items.push({
+          id,
+          category: newItem.category,
+          name: newItem.name,
+          colorHex: newItem.colorHex,
+          colorName: newItem.colorName,
+          cutoutPath,
+          notes: '',
+          createdAt: now(),
+          patterned: newItem.patterned ?? null,
+          patternColors: newItem.patternColors ?? [],
+        })
       }
       const links = [...items.map((i) => i.id), ...input.existingItemIds].map((itemId) => ({ outfitId, itemId }))
       await write({ outfits: [outfit, ...data.outfits], items: [...items, ...data.items], links: [...data.links, ...links] })

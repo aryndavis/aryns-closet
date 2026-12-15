@@ -45,6 +45,8 @@ export default function AddOutfit() {
           colorHex: d.detection.colorHex,
           colorName: d.detection.colorName,
           cutout: d.detection.cutout,
+          patterned: d.detection.patterned,
+          patternColors: d.detection.patternColors,
         })),
         existingItemIds: [...new Set(chosen.filter((d) => d.sameAs).map((d) => d.sameAs))],
       })

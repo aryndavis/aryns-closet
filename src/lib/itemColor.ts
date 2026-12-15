@@ -19,6 +19,19 @@ export function suggestColorName(hex: string): string {
   return colorName(rgb)
 }
 
+/** "a", "a and b", "a, b, and c". */
+const listOf = (words: string[]) => (words.length < 3 ? words.join(' and ') : `${words.slice(0, -1).join(', ')}, and ${words[words.length - 1]}`)
+
+/**
+ * How the item page describes a piece's pattern: "Patterned: black and silver", just "Patterned" when it has no
+ * pattern colors (marked by hand), or null for a solid piece or one that hasn't been checked.
+ */
+export function describePattern(item: Pick<Item, 'patterned' | 'patternColors'>): string | null {
+  if (!item.patterned) return null
+  const names = [...new Set((item.patternColors ?? []).map(suggestColorName).filter(Boolean))]
+  return names.length ? `Patterned: ${listOf(names)}` : 'Patterned'
+}
+
 /**
  * The color part of an item edit: nothing when the color and its name are unchanged (so the saved color is left
  * alone), otherwise the cleaned-up hex and name. A blank name gets the suggested one. Throws for a color that

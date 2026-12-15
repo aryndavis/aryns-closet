@@ -8,6 +8,9 @@ export interface Detection {
   cutout: Blob
   colorHex: string
   colorName: string
+  /** Whether the cutout looks patterned (see pattern.ts), and the pattern's colors. */
+  patterned: boolean
+  patternColors: string[]
   /** Share of the photo the item covers (0 to 1). */
   area: number
 }

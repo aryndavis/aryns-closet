@@ -1,4 +1,4 @@
-import { lookColors, paletteFit, pickPalette, theoryChoices, type LookColors } from './colorMatch'
+import { echoesPattern, isPatterned, lookColors, paletteFit, pickPalette, theoryChoices, type LookColors, type Swatch } from './colorMatch'
 import type { Category, Item } from './types'
 
 export type Slot = 'jacket' | 'top' | 'bottom' | 'dress' | 'shoes' | 'accessory'
@@ -11,6 +11,9 @@ export const SLOT_ORDER: Record<Shape, Slot[]> = {
   separates: ['jacket', 'top', 'bottom', 'shoes', 'accessory'],
   dress: ['jacket', 'dress', 'shoes', 'accessory'],
 }
+
+/** A piece's colors for color theory: its color, plus its pattern's colors when it's patterned. */
+export const swatchOf = (item: Item): Swatch => ({ hex: item.colorHex, pattern: item.patterned ? (item.patternColors ?? []) : null })
 
 /** Slots you can switch off; the others are always part of an outfit. */
 export const OPTIONAL_SLOTS: Slot[] = ['jacket', 'accessory']
@@ -57,19 +60,35 @@ export function shuffleLook(
   const slots = SLOT_ORDER[shape].filter((slot) => !OPTIONAL_SLOTS.includes(slot) || enabled.has(slot))
   const look: Look = {}
   for (const slot of slots) if (locked[slot]) look[slot] = locked[slot]
-  const palette = mode === 'match' ? pickPalette(Object.values(look).map((item) => item!.colorHex)) : null
+  // Patterned pieces are their own case (see matchWeight), so only solid kept pieces steer the palette.
+  const palette = mode === 'match' ? pickPalette(Object.values(look).filter((item) => !item!.patterned).map((item) => item!.colorHex)) : null
   // The main pieces first, so shoes and accessories follow the outfit rather than the other way round.
   const fillOrder = (['dress', 'top', 'bottom', 'jacket', 'shoes', 'accessory'] as Slot[]).filter((slot) => slots.includes(slot) && !look[slot])
   for (const slot of fillOrder) {
     const options = byCategory(slot)
     if (!options.length) continue
-    const chosen = Object.values(look).map((item) => item!.colorHex)
-    // Squared, so a good fit clearly beats a miss (0.85 → 0.72, 0.15 → 0.02).
-    look[slot] = pick(options, previous[slot], palette ? (item) => paletteFit(item.colorHex, palette, chosen) ** 2 : undefined)
+    const chosen = Object.values(look).map((item) => item!)
+    look[slot] = pick(options, previous[slot], palette ? (item) => matchWeight(item, chosen, palette) : undefined)
   }
   // Same slot order as before, for anything that lists the look.
   const ordered = Object.fromEntries(slots.filter((slot) => look[slot]).map((slot) => [slot, look[slot]])) as Look
-  return { look: ordered, palette: palette && lookColors(Object.values(ordered).map((item) => item!.colorHex), palette) }
+  return { look: ordered, palette: palette && lookColors(Object.values(ordered).map((item) => swatchOf(item!)), palette) }
+}
+
+/**
+ * How well a piece fits the look so far, for the weighted pick. A patterned piece is its own case: it pairs with
+ * neutrals or one of its own colors, and one pattern per look is plenty. Otherwise it's the palette fit, squared so a
+ * good fit clearly beats a miss (0.85 → 0.72, 0.15 → 0.02).
+ */
+function matchWeight(item: Item, chosen: Item[], palette: Parameters<typeof paletteFit>[1]): number {
+  const pattern = chosen.map(swatchOf).find(isPatterned)
+  if (item.patterned) return !pattern && chosen.every((piece) => echoesPattern(piece.colorHex, item.patternColors ?? [])) ? 1 : 0.02
+  if (pattern) return echoesPattern(item.colorHex, pattern.pattern!) ? 1 : 0.02
+  return paletteFit(
+    item.colorHex,
+    palette,
+    chosen.map((piece) => piece.colorHex),
+  ) ** 2
 }
 
 /**
@@ -81,7 +100,7 @@ export function theoryLook(items: Item[], shape: Shape, enabled: Set<Slot>, lock
   const slots = SLOT_ORDER[shape].filter((slot) => (!OPTIONAL_SLOTS.includes(slot) || enabled.has(slot)) && (locked[slot] || items.some((i) => i.category === slot)))
   const options = slots.map((slot) => (locked[slot] ? [locked[slot]] : items.filter((i) => i.category === slot)))
   const allowed = theoryChoices(
-    options.map((list) => list.map((item) => item.colorHex)),
+    options.map((list) => list.map(swatchOf)),
     theory,
   )
   if (!allowed) return null
