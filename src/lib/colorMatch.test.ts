@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { anchorHue, hexToHsl, hueGap, isNeutral, lookColors, PALETTES, paletteFit, pickPalette, type Palette } from './colorMatch'
-import { randomLook, shuffleLook, type Slot } from './shuffle'
+import { pickWeights, randomLook, shuffleLook, type Slot } from './shuffle'
 import type { Category, Item } from './types'
 
 const item = (id: string, category: Category, colorHex: string | null): Item => ({ id, category, name: id, colorHex, colorName: '', cutoutPath: null, notes: '', createdAt: '' })
@@ -154,14 +154,18 @@ describe('color theory mode', () => {
   })
 
   it('makes last time’s piece less likely, without ruling it out', () => {
-    const black = closet[4]
-    let repeats = 0
-    let fresh = 0
-    for (let i = 0; i < 2000; i++) {
-      if (randomLook(closet, 'separates', new Set<Slot>(), { top: red }, { bottom: black }, 'match').bottom!.id === 'black jeans') repeats++
-      if (randomLook(closet, 'separates', new Set<Slot>(), { top: red }, {}, 'match').bottom!.id === 'black jeans') fresh++
-    }
-    expect(repeats).toBeGreaterThan(30)
-    expect(repeats).toBeLessThan(fresh * 0.75)
+    const [teal, orange, blue] = closet.slice(1, 4)
+    const fit = (x: Item) => ({ 'teal skirt': 0.9, 'orange pants': 0.5, 'blue pants': 0.004 })[x.id]!
+    const { pool, weights } = pickWeights([teal, orange, blue], orange, fit)
+    expect(pool).toEqual([teal, orange, blue])
+    // Last time's piece keeps 30% of its fit, and a clash keeps the 0.01 floor.
+    expect(weights).toEqual([0.9, 0.5 * 0.3, 0.01])
+  })
+
+  it('never repeats last time’s piece by pure chance, unless it’s the only one', () => {
+    const [teal, orange] = closet.slice(1, 3)
+    expect(pickWeights([teal, orange], orange)).toEqual({ pool: [teal], weights: [1] })
+    expect(pickWeights([orange], orange)).toEqual({ pool: [orange], weights: [1] })
+    expect(pickWeights([orange], orange, () => 0.5)).toEqual({ pool: [orange], weights: [0.5] })
   })
 })

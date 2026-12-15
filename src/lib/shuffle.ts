@@ -15,14 +15,22 @@ export const SLOT_ORDER: Record<Shape, Slot[]> = {
 /** Slots you can switch off; the others are always part of an outfit. */
 export const OPTIONAL_SLOTS: Slot[] = ['jacket', 'accessory']
 
-const pick = (list: Item[], avoid?: Item, weight?: (x: Item) => number) => {
+/**
+ * The pieces a slot can draw from, each with its chance weight. Pure chance gives every piece the same weight and
+ * never repeats last time's piece. When matching, a piece's weight is its color fit, with a small floor so even a
+ * likely clash can still come up now and then, and last time's piece only drops to 30%, so a slot with two pieces
+ * doesn't just alternate between them whatever they go with.
+ */
+export function pickWeights(list: Item[], avoid?: Item, weight?: (x: Item) => number): { pool: Item[]; weights: number[] } {
   // By id, so last time's piece is still recognized after the closet reloads.
   const isAvoided = (x: Item) => list.length > 1 && x.id === avoid?.id
-  // Pure chance never repeats last time's piece. When matching, it's only less likely, so a slot with two pieces
-  // doesn't just alternate between them whatever they go with.
   const pool = weight ? list : list.filter((x) => !isAvoided(x))
-  // A small floor, so even a likely clash can still come up now and then.
   const weights = pool.map((x) => (weight ? Math.max(weight(x), 0.01) * (isAvoided(x) ? 0.3 : 1) : 1))
+  return { pool, weights }
+}
+
+const pick = (list: Item[], avoid?: Item, weight?: (x: Item) => number) => {
+  const { pool, weights } = pickWeights(list, avoid, weight)
   let roll = Math.random() * weights.reduce((sum, w) => sum + w, 0)
   for (let i = 0; i < pool.length; i++) {
     roll -= weights[i]
