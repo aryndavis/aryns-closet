@@ -11,6 +11,11 @@ export interface Change {
 export const CHANGES: Change[] = [
   {
     date: '2026-12-14',
+    title: 'Patterned pieces',
+    body: 'The scanner now notices when a piece is patterned, like stripes, a print, or color blocking, and the item page names its colors. I can mark a piece patterned or solid by hand, or check an older piece’s cutout. In outfit roulette, a patterned piece goes with neutrals or its own colors, and Pattern match is a new choice in the Color theory menu.',
+  },
+  {
+    date: '2026-12-14',
     title: 'Fix a piece’s color',
     body: 'When the scanner reads a color wrong (dark reds and metallics are the usual suspects), I can pick the right one on the item page. Outfit roulette and its color theories use the fixed color from then on.',
   },

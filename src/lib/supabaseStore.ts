@@ -24,11 +24,13 @@ type ItemRow = {
   cutout_path: string | null
   notes: string
   created_at: string
+  patterned: boolean | null
+  pattern_colors: string[] | null
 }
 type LinkRow = { outfit_id: string; item_id: string }
 
 const outfitColumns = 'id,photo_path,worn_on,caption,created_at'
-const itemColumns = 'id,category,name,color_hex,color_name,cutout_path,notes,created_at'
+const itemColumns = 'id,category,name,color_hex,color_name,cutout_path,notes,created_at,patterned,pattern_colors'
 
 const fromOutfit = (r: OutfitRow): Outfit => ({ id: r.id, photoPath: r.photo_path, wornOn: r.worn_on, caption: r.caption, createdAt: r.created_at })
 const fromItem = (r: ItemRow): Item => ({
@@ -40,6 +42,8 @@ const fromItem = (r: ItemRow): Item => ({
   cutoutPath: r.cutout_path,
   notes: r.notes,
   createdAt: r.created_at,
+  patterned: r.patterned ?? null,
+  patternColors: r.pattern_colors ?? [],
 })
 const fromLink = (r: LinkRow): OutfitItem => ({ outfitId: r.outfit_id, itemId: r.item_id })
 
@@ -118,7 +122,16 @@ export function supabaseStore(client: SupabaseClient): ClosetStore {
             await upload(cutoutPath, item.cutout)
             uploaded.push(cutoutPath)
           }
-          itemRows.push({ id, category: item.category, name: item.name, color_hex: item.colorHex, color_name: item.colorName, cutout_path: cutoutPath })
+          itemRows.push({
+            id,
+            category: item.category,
+            name: item.name,
+            color_hex: item.colorHex,
+            color_name: item.colorName,
+            cutout_path: cutoutPath,
+            patterned: item.patterned ?? null,
+            pattern_colors: item.patternColors ?? [],
+          })
         }
 
         const outfit = await client
@@ -164,6 +177,8 @@ export function supabaseStore(client: SupabaseClient): ClosetStore {
       const row: Partial<ItemRow> = { category: patch.category, name: patch.name, notes: patch.notes }
       if (patch.colorHex !== undefined) row.color_hex = patch.colorHex
       if (patch.colorName !== undefined) row.color_name = patch.colorName
+      if (patch.patterned !== undefined) row.patterned = patch.patterned
+      if (patch.patternColors !== undefined) row.pattern_colors = patch.patternColors
       const { data, error } = await client.from('items').update(row).eq('id', id).select(itemColumns).single()
       fail(error)
       return fromItem(data as unknown as ItemRow)

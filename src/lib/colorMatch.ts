@@ -42,8 +42,13 @@ export const hueGap = (a: number, b: number) => {
 export const PALETTES = ['tonal', 'analogous', 'complementary', 'split', 'triadic', 'square', 'pop', 'clash'] as const
 export type Palette = (typeof PALETTES)[number]
 
-/** What the page calls a finished look: its palette, or 'neutrals' when nothing in it is colorful. */
-export type LookColors = Palette | 'neutrals'
+/**
+ * What the page calls a finished look: its palette, 'neutrals' when nothing in it is colorful, or 'pattern' when it's
+ * built around a patterned piece.
+ */
+export type LookColors = Palette | 'neutrals' | 'pattern'
+/** The theories that are about where colors sit on the wheel (everything but 'pattern'). */
+type WheelTheory = Exclude<LookColors, 'pattern'>
 
 export const PALETTE_INFO: Record<LookColors, { name: string; about: string }> = {
   neutrals: { name: 'All neutrals', about: 'no color needed' },
@@ -55,6 +60,31 @@ export const PALETTE_INFO: Record<LookColors, { name: string; about: string }> =
   square: { name: 'Square', about: 'four colors evenly spaced around the wheel' },
   pop: { name: 'Neutrals + a pop', about: 'neutrals with one bright piece' },
   clash: { name: 'Clash on purpose', about: 'colors that aren’t supposed to work, and do' },
+  pattern: { name: 'Pattern match', about: 'one patterned piece with neutrals or its own colors' },
+}
+
+/**
+ * A piece's colors, as color theory sees them. A patterned piece has `pattern`: its main colors (possibly none, when
+ * it was marked patterned by hand). A plain hex string (or null) is a solid piece.
+ */
+export interface Swatch {
+  hex: string | null
+  pattern?: string[] | null
+}
+type AnySwatch = string | null | Swatch
+const toSwatch = (c: AnySwatch): Swatch => (c !== null && typeof c === 'object' ? c : { hex: c })
+/** Whether a swatch is a patterned piece. */
+export const isPatterned = (c: AnySwatch) => Array.isArray(toSwatch(c).pattern)
+
+/**
+ * Whether a solid color goes with a patterned piece: neutrals always do, and a color does when its hue matches one
+ * of the pattern's colorful colors (within 20°). A pattern of only neutrals (black and white stripes) goes with
+ * neutrals only.
+ */
+export function echoesPattern(hex: string | null, pattern: string[]): boolean {
+  if (isNeutral(hex)) return true
+  const hue = hexToHsl(hex)!.h
+  return pattern.some((color) => !isNeutral(color) && hueGap(hue, hexToHsl(color)!.h) <= 20)
 }
 
 // Where a palette's colors sit, in degrees from the first colorful piece.
@@ -114,8 +144,9 @@ export function pickPalette(kept: (string | null)[], random = Math.random): Pale
  * Names the palette a finished look actually shows. With no colorful pieces it's all neutrals, and with just one it's
  * neutrals + a pop, whatever palette the shuffle aimed for (the closet may not have had a second color that fit).
  */
-export function lookColors(colors: (string | null)[], palette: Palette): LookColors {
-  const colorful = colors.filter((hex) => !isNeutral(hex)).length
+export function lookColors(colors: AnySwatch[], palette: Palette): LookColors {
+  if (colors.some(isPatterned)) return 'pattern'
+  const colorful = colors.filter((c) => !isNeutral(toSwatch(c).hex)).length
   return colorful === 0 ? 'neutrals' : colorful === 1 ? 'pop' : palette
 }
 
@@ -123,14 +154,14 @@ export function lookColors(colors: (string | null)[], palette: Palette): LookCol
 export type Theory = LookColors | 'any'
 
 /** The choices, in the order the page lists them. */
-export const THEORIES: Theory[] = ['any', 'tonal', 'analogous', 'complementary', 'split', 'triadic', 'square', 'pop', 'neutrals', 'clash']
+export const THEORIES: Theory[] = ['any', 'tonal', 'analogous', 'complementary', 'split', 'triadic', 'square', 'pop', 'neutrals', 'pattern', 'clash']
 
 // How far (in degrees) a color can sit from one of its palette's spots and still count as on it.
 const SPOT_TOLERANCE = 20
 
 // What a look needs to follow a theory exactly: its colorful pieces all sit on the palette's spots, they cover at
 // least `spots` of them (the anchor's spot always among them), and there are between `min` and `max` of them.
-const RULES: Record<LookColors, { offsets: number[]; spots: number; min: number; max: number }> = {
+const RULES: Record<WheelTheory, { offsets: number[]; spots: number; min: number; max: number }> = {
   neutrals: { offsets: [], spots: 0, min: 0, max: 0 },
   pop: { offsets: [0], spots: 1, min: 1, max: 1 },
   tonal: { offsets: [0], spots: 1, min: 2, max: Infinity },
@@ -154,7 +185,7 @@ function spotOf(hue: number, anchor: number, offsets: number[]): number {
 }
 
 /** Whether a look's spots (one per colorful piece, from spotOf) meet the theory's rule. */
-function meetsRule(spots: number[], theory: LookColors): boolean {
+function meetsRule(spots: number[], theory: WheelTheory): boolean {
   const rule = RULES[theory]
   const covered = new Set(spots)
   return spots.length >= rule.min && spots.length <= rule.max && !covered.has(-1) && (rule.max === 0 || covered.has(0)) && covered.size >= rule.spots
@@ -163,11 +194,17 @@ function meetsRule(spots: number[], theory: LookColors): boolean {
 /**
  * Whether a finished look follows a color theory exactly, not just loosely. Neutrals (including pieces with no saved
  * color) never count against it. Its colorful pieces all have to sit on the palette's spots, anchored on one of them:
- * complementary needs both sides of the wheel, triadic all three spots, and so on. 'any' accepts every look.
+ * complementary needs both sides of the wheel, triadic all three spots, and so on. Patterned pieces are their own
+ * case: 'pattern' needs exactly one, with every other piece neutral or one of its colors, and the other theories
+ * leave them out. 'any' accepts every look.
  */
-export function followsTheory(colors: (string | null)[], theory: Theory): boolean {
+export function followsTheory(colors: AnySwatch[], theory: Theory): boolean {
   if (theory === 'any') return true
-  const hues = colors.filter((hex) => !isNeutral(hex)).map((hex) => hexToHsl(hex)!.h)
+  const swatches = colors.map(toSwatch)
+  const patterned = swatches.filter((c) => Array.isArray(c.pattern))
+  if (theory === 'pattern') return patterned.length === 1 && swatches.every((c) => c === patterned[0] || (!Array.isArray(c.pattern) && echoesPattern(c.hex, patterned[0].pattern!)))
+  if (patterned.length) return false
+  const hues = swatches.filter((c) => !isNeutral(c.hex)).map((c) => hexToHsl(c.hex)!.h)
   if (!hues.length) return meetsRule([], theory)
   return hues.some((anchor) => meetsRule(hues.map((hue) => spotOf(hue, anchor, RULES[theory].offsets)), theory))
 }
@@ -180,7 +217,40 @@ const NEUTRAL = -2
  * at random from every way the theory can be met, or null when nothing in the closet makes it work. Any one allowed
  * piece per slot gives a look that passes followsTheory.
  */
-export function theoryChoices(slots: (string | null)[][], theory: LookColors, random = Math.random): number[][] | null {
+export function theoryChoices(slots: AnySwatch[][], theory: LookColors, random = Math.random): number[][] | null {
+  if (theory === 'pattern') return patternChoices(slots, random)
+  // The wheel theories leave patterned pieces out.
+  const solid = slots.map((options) => options.flatMap((option, i) => (isPatterned(option) ? [] : [i])))
+  const allowed = wheelChoices(
+    solid.map((indexes, slot) => indexes.map((i) => toSwatch(slots[slot][i]).hex)),
+    theory,
+    random,
+  )
+  return allowed && allowed.map((indexes, slot) => indexes.map((i) => solid[slot][i]))
+}
+
+/**
+ * 'pattern': one patterned piece, and in every other slot a solid piece that's neutral or one of its colors. Tries
+ * each patterned piece in turn, and picks one of the ways that work at random.
+ */
+function patternChoices(slots: AnySwatch[][], random: () => number): number[][] | null {
+  const ways: number[][][] = []
+  slots.forEach((options, slot) =>
+    options.forEach((option, index) => {
+      const pattern = toSwatch(option).pattern
+      if (!Array.isArray(pattern)) return
+      const allowed = slots.map((others, other) =>
+        other === slot ? [index] : others.flatMap((piece, i) => (!isPatterned(piece) && echoesPattern(toSwatch(piece).hex, pattern) ? [i] : [])),
+      )
+      if (allowed.every((indexes) => indexes.length)) ways.push(allowed)
+    }),
+  )
+  if (!ways.length) return null
+  return ways[Math.min(Math.floor(random() * ways.length), ways.length - 1)]
+}
+
+/** theoryChoices for the wheel theories, on solid colors only. */
+function wheelChoices(slots: (string | null)[][], theory: WheelTheory, random: () => number): number[][] | null {
   if (!slots.length || slots.some((options) => !options.length)) return null
   const hues = slots.map((options) => options.map((hex) => (isNeutral(hex) ? null : hexToHsl(hex)!.h)))
   const { offsets } = RULES[theory]

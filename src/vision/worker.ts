@@ -4,6 +4,7 @@ import { env, pipeline, RawImage, type ImageSegmentationPipeline } from '@huggin
 import { colorName, dominantColor, toHex } from './colors'
 import { assessItems, samplingMask, type Box } from './masks'
 import modelConfig from './model.json'
+import { cutoutPattern } from './pattern'
 import type { Detection, ScanMessage, WorkerRequest } from './protocol'
 
 const base = import.meta.env.BASE_URL
@@ -122,7 +123,9 @@ async function makeCutout(bitmap: ImageBitmap, mask: Uint8Array, w: number, h: n
   ctx.globalCompositeOperation = 'destination-in'
   ctx.imageSmoothingEnabled = true
   ctx.drawImage(maskCanvas, 0, 0, out.width, out.height)
-  return out.convertToBlob({ type: 'image/png' })
+  // Patterns are read from the cutout, not the scan: it's sharper, so stripes and prints survive.
+  const pattern = cutoutPattern(ctx.getImageData(0, 0, out.width, out.height).data, out.width, out.height)
+  return { blob: await out.convertToBlob({ type: 'image/png' }), pattern }
 }
 
 async function scan(id: number, image: ImageBitmap) {
@@ -165,10 +168,13 @@ async function scan(id: number, image: ImageBitmap) {
     const color = dominantColor(samples)
     stopIfCancelled(id)
 
+    const cutout = await makeCutout(image, mask, w, h, box)
     detections.push({
       category: group.category,
       kind: group.kind,
-      cutout: await makeCutout(image, mask, w, h, box),
+      cutout: cutout.blob,
+      patterned: cutout.pattern.patterned,
+      patternColors: cutout.pattern.colors,
       colorHex: toHex(color),
       colorName: colorName(color),
       area: share,

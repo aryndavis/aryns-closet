@@ -151,6 +151,24 @@ main {
   cursor: pointer;
 }
 
+.color-fix .toggle {
+  margin-bottom: 10px;
+}
+
+.color-fix .soft-button {
+  margin-bottom: 12px;
+}
+
+.color-fix .pattern-note {
+  font-weight: 600;
+}
+
+/* "Patterned: black and silver", under an item's title. */
+.item-pattern {
+  margin: -6px 0 14px;
+  font: 1.05rem var(--type);
+}
+
 /* "Use a color swatch instead", under an item's edit form. */
 .cutout-fix {
   margin-top: 18px;

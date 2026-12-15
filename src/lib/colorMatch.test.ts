@@ -106,7 +106,7 @@ describe('color theory mode', () => {
     for (let i = 0; i < 1000; i++) {
       const { look, palette } = shuffleLook(closet, 'separates', new Set<Slot>(), { top: red }, {}, 'match')
       expect(palette).toBe(lookColors([look.top!.colorHex, look.bottom!.colorHex, null], palette as Palette))
-      if (palette !== 'neutrals' && paletteFit(look.bottom!.colorHex, palette!, ['#ff0000']) > 0.5) fits++
+      if (palette !== 'neutrals' && paletteFit(look.bottom!.colorHex, palette as Palette, ['#ff0000']) > 0.5) fits++
     }
     expect(fits).toBeGreaterThan(700)
   })
@@ -187,8 +187,8 @@ describe('choosing a color theory', () => {
   const white = '#ffffff'
   const gray = '#808080'
 
-  it('lists Any first, then every palette and all neutrals', () => {
-    expect(THEORIES).toEqual(['any', 'tonal', 'analogous', 'complementary', 'split', 'triadic', 'square', 'pop', 'neutrals', 'clash'])
+  it('lists Any first, then every palette, all neutrals, and pattern match', () => {
+    expect(THEORIES).toEqual(['any', 'tonal', 'analogous', 'complementary', 'split', 'triadic', 'square', 'pop', 'neutrals', 'pattern', 'clash'])
   })
 
   it('Any accepts every look', () => {

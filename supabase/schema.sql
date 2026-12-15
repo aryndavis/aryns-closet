@@ -24,6 +24,11 @@ create table if not exists public.items (
   created_at timestamptz not null default now()
 );
 
+-- Patterns (added 2026-12-14): whether a piece is patterned (null until it's checked), and up to 3 of its colors.
+alter table public.items add column if not exists patterned boolean;
+alter table public.items add column if not exists pattern_colors text[] not null default '{}'
+  check (array_to_string(pattern_colors, ',') ~ '^(#[0-9a-f]{6}(,#[0-9a-f]{6}){0,2})?$');
+
 -- Which pieces appear in which outfit photo.
 create table if not exists public.outfit_items (
   outfit_id uuid not null references public.outfits (id) on delete cascade,

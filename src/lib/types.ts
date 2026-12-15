@@ -40,6 +40,10 @@ export interface Item {
   cutoutPath: string | null
   notes: string
   createdAt: string
+  /** Whether the piece is patterned (stripes, a print, color blocking). Null or missing: not checked yet. */
+  patterned?: boolean | null
+  /** A patterned piece's main colors as hex, biggest first (up to 3). Empty for a solid piece. */
+  patternColors?: string[]
 }
 
 /** Which items appear in which outfit photo. */
@@ -54,6 +58,8 @@ export interface NewItemInput {
   colorHex: string | null
   colorName: string
   cutout: Blob | null
+  patterned?: boolean | null
+  patternColors?: string[]
 }
 
 export interface SaveOutfitInput {
@@ -66,7 +72,7 @@ export interface SaveOutfitInput {
 }
 
 /** An edit to a piece. The color is optional: leave it out to keep the one the scanner (or an earlier edit) gave it. */
-export type ItemPatch = Pick<Item, 'category' | 'name' | 'notes'> & Partial<Pick<Item, 'colorHex' | 'colorName'>>
+export type ItemPatch = Pick<Item, 'category' | 'name' | 'notes'> & Partial<Pick<Item, 'colorHex' | 'colorName' | 'patterned' | 'patternColors'>>
 
 export type OutfitPatch = Pick<Outfit, 'wornOn' | 'caption'>
 
