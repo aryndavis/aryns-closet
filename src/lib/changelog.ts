@@ -10,6 +10,16 @@ export interface Change {
 
 export const CHANGES: Change[] = [
   {
+    date: '2026-12-16',
+    title: 'A more flexible color wheel',
+    body: 'Clothes almost never land on exact opposites, so outfit roulette now gives complementary, split complementary, triadic, and square looks more room: a piece can be up to 25° off instead of 20°.',
+  },
+  {
+    date: '2026-12-16',
+    title: 'Engineering notes',
+    body: 'There’s a new tab with the notes I’ve written about how the closet works, like how the scanner tells a jacket from the shirt under it and how outfit roulette uses color theory. Each one opens on my personal website.',
+  },
+  {
     date: '2026-12-14',
     title: 'Patterned pieces',
     body: 'The scanner now notices when a piece is patterned, like stripes, a print, or color blocking, and the item page names its colors. I can mark a piece patterned or solid by hand, or check an older piece’s cutout. In outfit roulette, a patterned piece goes with neutrals or its own colors, and Pattern match is a new choice in the Color theory menu.',

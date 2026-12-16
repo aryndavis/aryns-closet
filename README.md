@@ -13,6 +13,7 @@ A Bratz-meets-scrapbook digital closet: an open scrapbook on a desk, with glossy
 - **Patterned pieces:** the scanner flags a piece as patterned when its cutout has two clearly different colors that meet all over it (stripes, a print, or color blocking), and the item page names them, like "Patterned: black and silver." Mark a piece patterned or solid by hand, or check an older piece's cutout from the item page. In outfit roulette, a patterned piece goes with neutrals or its own colors, and **Pattern match** is one of the color theories.
 - **Fix a piece's color:** if the scanner reads a color wrong, pick the right one (and its name) on the item page. Outfit roulette uses the fixed color.
 - **Fix a bad cutout:** if the scanner makes a mess of a piece (dark clothes on a dark background are the usual culprit), swap its sticker for a color swatch from the item page.
+- **Engineering notes:** links to the notes about how the closet works, which live on [arynlynn.com](https://arynlynn.com/engineering-notes). To add one, put it in `src/lib/engineeringNotes.ts` and add a photo named after it to `public/engineering-notes/`.
 - **Changelog:** the big changes to the closet, newest first. New entries go in `src/lib/changelog.ts`.
 - **Outfit roulette:** a random top + bottom (or dress) + shoes, optionally with a jacket and an accessory. Lock pieces you like and shuffle the rest. In **Color theory** mode, each shuffle picks a palette (tonal, analogous, complementary, split complementary, triadic, square, neutrals + a pop, or a clash on purpose), steered by the pieces you keep, and names it on the page. Pick one from the **Color theory** menu to make every shuffle follow it exactly, or leave it on **Any**. Patterned pieces sit out the color wheel palettes and get their own, **Pattern match**. If nothing in the closet fits the one you picked, the cards clear and a note says so, with ideas for what to try next. **Surprise me** is pure chance.
 
@@ -31,6 +32,8 @@ Taken in demo mode from the production build at 1280×800, using a free [Unsplas
 | ![An outfit and its pieces](docs/screenshots/outfit.jpg) | ![A single clothing item](docs/screenshots/item.jpg) |
 | **Shuffle (outfit roulette)** | **Changelog** |
 | ![Outfit roulette with the Color theory menu set to Any](docs/screenshots/shuffle.jpg) | ![The changelog, newest first, on notebook pages](docs/screenshots/changelog.jpg) |
+| **Engineering notes** | |
+| ![Cards linking to the engineering notes, each with a photo from the note](docs/screenshots/engineering-notes.jpg) | |
 
 ## Run it
 

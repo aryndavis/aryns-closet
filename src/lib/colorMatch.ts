@@ -156,8 +156,13 @@ export type Theory = LookColors | 'any'
 /** The choices, in the order the page lists them. */
 export const THEORIES: Theory[] = ['any', 'tonal', 'analogous', 'complementary', 'split', 'triadic', 'square', 'pop', 'neutrals', 'pattern', 'clash']
 
-// How far (in degrees) a color can sit from one of its palette's spots and still count as on it.
-const SPOT_TOLERANCE = 20
+// How far (in degrees) a color can sit from one of its palette's spots and still count as on it. Real clothes almost
+// never land exactly on a spot. Palettes whose spots are far apart get more room; for the close ones (analogous spots
+// are 30° apart), more room would blur one palette into the next.
+const CLOSE_TOLERANCE = 20
+const WIDE_TOLERANCE = 25
+const WIDE_PALETTES: WheelTheory[] = ['complementary', 'split', 'triadic', 'square']
+const toleranceOf = (theory: WheelTheory) => (WIDE_PALETTES.includes(theory) ? WIDE_TOLERANCE : CLOSE_TOLERANCE)
 
 // What a look needs to follow a theory exactly: its colorful pieces all sit on the palette's spots, they cover at
 // least `spots` of them (the anchor's spot always among them), and there are between `min` and `max` of them.
@@ -173,13 +178,14 @@ const RULES: Record<WheelTheory, { offsets: number[]; spots: number; min: number
   clash: { offsets: OFFSETS.clash, spots: 2, min: 2, max: Infinity },
 }
 
-/** Which of the offsets a hue sits on (the nearest one), measured from the anchor, or -1 if it's on none of them. */
-function spotOf(hue: number, anchor: number, offsets: number[]): number {
+/** Which of the theory's spots a hue sits on (the nearest one), measured from the anchor, or -1 if it's on none of them. */
+function spotOf(hue: number, anchor: number, theory: WheelTheory): number {
+  const tolerance = toleranceOf(theory)
   let best = -1
   let bestGap = Infinity
-  offsets.forEach((offset, i) => {
+  RULES[theory].offsets.forEach((offset, i) => {
     const gap = hueGap(hue, anchor + offset)
-    if (gap <= SPOT_TOLERANCE && gap < bestGap) [best, bestGap] = [i, gap]
+    if (gap <= tolerance && gap < bestGap) [best, bestGap] = [i, gap]
   })
   return best
 }
@@ -206,7 +212,7 @@ export function followsTheory(colors: AnySwatch[], theory: Theory): boolean {
   if (patterned.length) return false
   const hues = swatches.filter((c) => !isNeutral(c.hex)).map((c) => hexToHsl(c.hex)!.h)
   if (!hues.length) return meetsRule([], theory)
-  return hues.some((anchor) => meetsRule(hues.map((hue) => spotOf(hue, anchor, RULES[theory].offsets)), theory))
+  return hues.some((anchor) => meetsRule(hues.map((hue) => spotOf(hue, anchor, theory)), theory))
 }
 
 const NEUTRAL = -2
@@ -253,7 +259,6 @@ function patternChoices(slots: AnySwatch[][], random: () => number): number[][] 
 function wheelChoices(slots: (string | null)[][], theory: WheelTheory, random: () => number): number[][] | null {
   if (!slots.length || slots.some((options) => !options.length)) return null
   const hues = slots.map((options) => options.map((hex) => (isNeutral(hex) ? null : hexToHsl(hex)!.h)))
-  const { offsets } = RULES[theory]
   const ways: number[][][] = []
 
   // Sorts each slot's pieces into groups: neutral, or the palette spot they sit on. Pieces on no spot are left out.
@@ -263,7 +268,7 @@ function wheelChoices(slots: (string | null)[][], theory: WheelTheory, random: (
       const groups = new Map<number, number[]>()
       options.forEach((hue, i) => {
         if (anchor?.slot === slot && anchor.index !== i) return
-        const group = hue === null ? NEUTRAL : anchor ? spotOf(hue, anchor.hue, offsets) : -1
+        const group = hue === null ? NEUTRAL : anchor ? spotOf(hue, anchor.hue, theory) : -1
         if (group !== -1) groups.set(group, [...(groups.get(group) ?? []), i])
       })
       return groups
