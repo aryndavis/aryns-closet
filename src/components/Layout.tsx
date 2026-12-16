@@ -56,6 +56,7 @@ export default function Layout() {
               </NavLink>
               <NavLink to="/shuffle">Shuffle</NavLink>
               <NavLink to="/changelog">Changelog</NavLink>
+              <NavLink to="/engineering-notes">Engineering notes</NavLink>
             </nav>
           </header>
           <main id="main" tabIndex={-1}>

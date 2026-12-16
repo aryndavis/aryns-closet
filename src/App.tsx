@@ -5,6 +5,7 @@ import OwnerOnly from './components/OwnerOnly'
 import { CraftDesk, Icon, Paper } from './components/scrapbook'
 import Changelog from './pages/Changelog'
 import Closet from './pages/Closet'
+import EngineeringNotes from './pages/EngineeringNotes'
 import ItemPage from './pages/ItemPage'
 import Login from './pages/Login'
 import Lookbook from './pages/Lookbook'
@@ -66,6 +67,7 @@ function Gate() {
         <Route path="item/:id" element={<ItemPage />} />
         <Route path="shuffle" element={<Shuffle />} />
         <Route path="changelog" element={<Changelog />} />
+        <Route path="engineering-notes" element={<EngineeringNotes />} />
         <Route path="signin" element={<SignIn />} />
         <Route path="*" element={<NotFound />} />
       </Route>
