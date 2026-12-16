@@ -209,6 +209,25 @@ describe('choosing a color theory', () => {
     expect(followsTheory([red, teal], 'analogous')).toBe(false)
   })
 
+  it('gives schemes with far-apart spots 25° of room, and close ones 20°', () => {
+    const at = (hue: number) => {
+      const f = (n: number) => {
+        const k = (n + hue / 30) % 12
+        return Math.round(255 * (0.5 - 0.5 * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
+      }
+      return `#${[f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, '0')).join('')}`
+    }
+    expect(followsTheory([red, at(204)], 'complementary')).toBe(true)
+    expect(followsTheory([red, at(156)], 'complementary')).toBe(true)
+    expect(followsTheory([red, at(206)], 'complementary')).toBe(false)
+    expect(followsTheory([red, at(144), at(216)], 'triadic')).toBe(true)
+    expect(followsTheory([red, at(146), at(214)], 'triadic')).toBe(false)
+    expect(followsTheory([red, at(19)], 'tonal')).toBe(true)
+    expect(followsTheory([red, at(22)], 'tonal')).toBe(false)
+    expect(followsTheory([red, at(49)], 'analogous')).toBe(true)
+    expect(followsTheory([red, at(52)], 'analogous')).toBe(false)
+  })
+
   it('complementary: both sides of the wheel, and nothing else', () => {
     expect(followsTheory([red, teal], 'complementary')).toBe(true)
     expect(followsTheory([red, darkRed, teal, gray], 'complementary')).toBe(true)

@@ -1,4 +1,4 @@
-// Engineering notes: how the closet works, as photos taped into the scrapbook. The notes open on arynlynn.com.
+// Engineering notes: the features Aryn was excited to build, as photos taped into the scrapbook. The notes open on arynlynn.com.
 import { Icon, RansomText, Tape } from '../components/scrapbook'
 import { tilt } from '../components/scrapbook/seeded'
 import { changeDate } from '../lib/changelog'
@@ -12,7 +12,7 @@ export default function EngineeringNotes() {
         <RansomText text="NOTES" />
         <Icon name="heart" className="title-icon" />
       </h1>
-      <p className="notes-intro">How I built the closet, step by step. Each note opens on my personal website.</p>
+      <p className="notes-intro">The features that got me excited to build this closet and keep improving it. Each note opens on my personal website.</p>
       <ul className="eng-cards">
         {NOTES.map((note, i) => (
           <li key={note.slug}>
