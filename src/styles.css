@@ -1892,3 +1892,63 @@ main,
     transition: none;
   }
 }
+
+/* ---------- Pattern check ---------- */
+
+.check-link {
+  margin: 0 0 18px;
+  font-weight: 600;
+}
+
+.check-progress {
+  font: 1.05rem var(--type);
+}
+
+.check-bar {
+  width: min(420px, 100%);
+  height: 18px;
+  accent-color: var(--hot);
+}
+
+.check-board {
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+
+/* Whole words wrap on a phone, not letters. */
+.check-patterns .page-title {
+  flex-wrap: wrap;
+}
+
+.check-board .board-item {
+  grid-template-rows: 1fr;
+  align-items: center;
+}
+
+.check-board .label-tape {
+  margin: 0;
+}
+
+.check-found {
+  margin: 0;
+  font: 0.95rem var(--type);
+}
+
+.check-found .dot {
+  display: inline-block;
+  margin-left: 5px;
+}
+
+.check-choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.check-board .soft-button[aria-disabled='true'] {
+  background: transparent;
+  cursor: default;
+}
