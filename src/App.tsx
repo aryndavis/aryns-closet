@@ -16,8 +16,9 @@ import SignIn from './pages/SignIn'
 import { ClosetProvider, useCloset } from './state/ClosetContext'
 import { ToastProvider } from './state/Toasts'
 
-// Only the owner adds outfits, so the page and its scanner load on first use and visitors don't download them.
+// Only the owner adds outfits or checks patterns, so those pages load on first use and visitors don't download them.
 const AddOutfit = lazy(() => import('./pages/AddOutfit'))
+const CheckPatterns = lazy(() => import('./pages/CheckPatterns'))
 
 /** Shows the login, loading, or error screen until the closet is ready. */
 function Gate() {
@@ -64,6 +65,14 @@ function Gate() {
         />
         <Route path="outfit/:id" element={<OutfitPage />} />
         <Route path="closet" element={<Closet />} />
+        <Route
+          path="check-patterns"
+          element={
+            <OwnerOnly reason="Only Aryn can check pieces for patterns. Sign in to continue.">
+              <CheckPatterns />
+            </OwnerOnly>
+          }
+        />
         <Route path="item/:id" element={<ItemPage />} />
         <Route path="shuffle" element={<Shuffle />} />
         <Route path="changelog" element={<Changelog />} />
