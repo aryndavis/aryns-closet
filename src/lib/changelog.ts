@@ -11,11 +11,6 @@ export interface Change {
 export const CHANGES: Change[] = [
   {
     date: '2026-12-16',
-    title: 'Check older pieces for patterns',
-    body: 'I can now check every piece from before the scanner looked for patterns in one go. Each result waits for me to approve or fix it, and then outfit roulette pairs that piece by its pattern.',
-  },
-  {
-    date: '2026-12-16',
     title: 'A more flexible color wheel',
     body: 'Clothes almost never land on exact opposites, so outfit roulette now gives complementary, split complementary, triadic, and square looks more room: a piece can be up to 25° off instead of 20°.',
   },

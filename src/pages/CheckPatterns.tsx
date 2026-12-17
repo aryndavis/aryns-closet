@@ -1,4 +1,5 @@
 // Checks every older piece's cutout for a pattern at once. Nothing saves until each result is approved.
+// Temporary: once every piece is marked, revert the pull request that added this page. The saved patterns stay.
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon, Paper, RansomText, Sticker } from '../components/scrapbook'

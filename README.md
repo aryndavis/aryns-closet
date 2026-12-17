@@ -10,7 +10,7 @@ A Bratz-meets-scrapbook digital closet: an open scrapbook on a desk, with glossy
   - Runs entirely in your browser (see below).
 - **Review before saving:** fix categories (the scanner sometimes mixes up jackets and tops), rename pieces, skip any, or say "this is already in my closet" to tag an existing item instead of duplicating it.
 - **Closet:** every piece as a sticker, filtered by category, with how many times you've worn it.
-- **Patterned pieces:** the scanner flags a piece as patterned when its cutout has two clearly different colors that meet all over it (stripes, a print, or color blocking), and the item page names them, like "Patterned: black and silver." Mark a piece patterned or solid by hand, or check an older piece's cutout from the item page. The closet page links to a **Pattern check** (owner only) that reads every unmarked piece at once, and nothing saves until each result is approved. In outfit roulette, a patterned piece goes with neutrals or its own colors, and **Pattern match** is one of the color theories.
+- **Patterned pieces:** the scanner flags a piece as patterned when its cutout has two clearly different colors that meet all over it (stripes, a print, or color blocking), and the item page names them, like "Patterned: black and silver." Mark a piece patterned or solid by hand, or check an older piece's cutout from the item page. In outfit roulette, a patterned piece goes with neutrals or its own colors, and **Pattern match** is one of the color theories.
 - **Fix a piece's color:** if the scanner reads a color wrong, pick the right one (and its name) on the item page. Outfit roulette uses the fixed color.
 - **Fix a bad cutout:** if the scanner makes a mess of a piece (dark clothes on a dark background are the usual culprit), swap its sticker for a color swatch from the item page.
 - **Engineering notes:** links to the notes about how the closet works, which live on [arynlynn.com](https://arynlynn.com/engineering-notes). To add one, put it in `src/lib/engineeringNotes.ts` and add a photo named after it to `public/engineering-notes/`.
@@ -32,8 +32,8 @@ Taken in demo mode from the production build at 1280×800, using a free [Unsplas
 | ![An outfit and its pieces](docs/screenshots/outfit.jpg) | ![A single clothing item](docs/screenshots/item.jpg) |
 | **Shuffle (outfit roulette)** | **Changelog** |
 | ![Outfit roulette with the Color theory menu set to Any](docs/screenshots/shuffle.jpg) | ![The changelog, newest first, on notebook pages](docs/screenshots/changelog.jpg) |
-| **Engineering notes** | **Pattern check** |
-| ![Cards linking to the engineering notes, each with a photo from the note](docs/screenshots/engineering-notes.jpg) | ![Closet pieces, each with what the pattern check found, a patterned or solid choice, and a save button](docs/screenshots/pattern-check.jpg) |
+| **Engineering notes** | |
+| ![Cards linking to the engineering notes, each with a photo from the note](docs/screenshots/engineering-notes.jpg) | |
 
 ## Run it
 
@@ -57,7 +57,7 @@ Every pull request runs lint, type-check, tests and a build in GitHub Actions (`
 - **Storage contract** (`src/lib/store.contract.test.ts`): the demo store and the Supabase store pass the same suite (save, load, photo links, edit, delete, missing records, hand-fixed colors, and patterns). The Supabase store runs against an in-memory fake client (`src/test/fakeSupabase.ts`), including rollback when a save fails partway, and loading closets bigger than one page (the fake enforces Supabase's row limit and, like Postgres, returns tied rows in no set order).
 - **Photo dates** (`src/lib/photoDate.ts`): reading the date taken from JPEG, PNG and WebP metadata in both byte orders, falling back sensibly, and ignoring future, blank or impossible dates and broken files without errors.
 - **Outfit shuffle, colors and dates.**
-- **Color theory** (`src/lib/colorMatch.test.ts`): neutrals (including cream, camel and denim), where each palette sits on the color wheel, kept pieces steering the palette, every palette coming up, and Surprise me staying random. A chosen theory is followed exactly (including hues that wrap around red, single pieces, and pieces with no color), and when nothing fits a theory, the cards clear (except kept pieces). Patterned pieces (`src/lib/patternMatch.test.ts`) go with neutrals or their own colors, one per look, and stay out of the wheel palettes. The pattern check (`src/lib/patternReview.test.ts`) only lists pieces nobody has marked, and saving one changes nothing but its pattern.
+- **Color theory** (`src/lib/colorMatch.test.ts`): neutrals (including cream, camel and denim), where each palette sits on the color wheel, kept pieces steering the palette, every palette coming up, and Surprise me staying random. A chosen theory is followed exactly (including hues that wrap around red, single pieces, and pieces with no color), and when nothing fits a theory, the cards clear (except kept pieces). Patterned pieces (`src/lib/patternMatch.test.ts`) go with neutrals or their own colors, one per look, and stay out of the wheel palettes.
 - **Closet state** (`src/state/closetData.test.ts`): loading and clearing, saving an outfit with its new pieces, edits and deletes (deleting also drops the tags), and renewed photo links merging with ones made since.
 
 The first `dev` or `build` runs `scripts/fetch-model.mjs`. It downloads the clothing model (about 15 MB) from Hugging Face at a pinned revision, checks each file's SHA-256, and copies the ONNX Runtime WebAssembly files into `public/`. Both folders are gitignored.
