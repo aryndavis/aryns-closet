@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addPatternColor, colorBoardPatch, draftFor, MAX_PATTERN_COLORS, NO_COLOR } from './colorBoard'
+import { addPatternColor, colorBoardPatch, draftFor, MAX_PATTERN_COLORS, NO_COLOR, withMainColor, withName } from './colorBoard'
+import { suggestColorName } from './itemColor'
 import type { Item } from './types'
 
 const item = (over: Partial<Item> = {}): Item => ({
@@ -18,9 +19,9 @@ const item = (over: Partial<Item> = {}): Item => ({
 
 describe('the Colors page', () => {
   it('starts each piece from what it has, and a piece with no color from a gray that isn’t saved', () => {
-    expect(draftFor(item())).toEqual({ hex: '#1f2a44', name: 'navy', touched: false, patterned: true, patternColors: ['#1f2a44', '#ffffff'] })
+    expect(draftFor(item())).toEqual({ hex: '#1f2a44', name: 'navy', touched: false, nameTyped: false, patterned: true, patternColors: ['#1f2a44', '#ffffff'] })
     const blank = item({ colorHex: null, colorName: '', patterned: null, patternColors: undefined })
-    expect(draftFor(blank)).toEqual({ hex: NO_COLOR, name: '', touched: false, patterned: false, patternColors: [] })
+    expect(draftFor(blank)).toEqual({ hex: NO_COLOR, name: '', touched: false, nameTyped: false, patterned: false, patternColors: [] })
     expect(colorBoardPatch(blank, draftFor(blank))).toBeNull()
   })
 
@@ -54,5 +55,22 @@ describe('the Colors page', () => {
     expect(addPatternColor(['#000000', '#111111'], 'not a color')).toEqual(['#000000', '#111111', NO_COLOR])
     const full = ['#000000', '#111111', '#222222']
     expect(addPatternColor(full, '#ffffff')).toBe(full)
+  })
+
+  it('counts a saved name the suggestions wouldn’t give as typed', () => {
+    expect(draftFor(item({ colorHex: '#f6e39b', colorName: 'butter yellow' })).nameTyped).toBe(true)
+    expect(draftFor(item({ colorHex: '#f6e39b', colorName: suggestColorName('#f6e39b') })).nameTyped).toBe(false)
+  })
+
+  it('renames a piece with the suggestion when its color changes, until a name is typed', () => {
+    const suggested = draftFor(item())
+    expect(withMainColor(suggested, '#c0392b')).toEqual({ hex: '#c0392b', touched: true, name: 'red' })
+    const typed = { ...suggested, ...withName('butter yellow') }
+    expect(typed.nameTyped).toBe(true)
+    expect(withMainColor(typed, '#f2dc8a')).toEqual({ hex: '#f2dc8a', touched: true })
+    // Clearing the name hands it back to the suggestions.
+    const cleared = { ...typed, ...withName('  ') }
+    expect(cleared.nameTyped).toBe(false)
+    expect(withMainColor(cleared, '#19234b').name).toBe('navy')
   })
 })

@@ -1,6 +1,6 @@
 // The Colors page: every piece laid out at once, to fix its main color and, for a patterned piece, up to three
 // pattern colors. Pure, so the rules can be tested directly.
-import { colorEdit, normalizeHex } from './itemColor'
+import { colorEdit, normalizeHex, suggestColorName } from './itemColor'
 import type { Item, ItemPatch } from './types'
 
 /** The most colors a patterned piece keeps. The database allows the same (supabase/schema.sql). */
@@ -15,12 +15,32 @@ export interface ColorDraft {
   name: string
   /** Whether the main color was changed, so an untouched one is left alone (see colorEdit). */
   touched: boolean
+  /** Whether the name is one Aryn typed (or saved before), which a new color shouldn't replace with a suggestion. */
+  nameTyped: boolean
   patterned: boolean
   patternColors: string[]
 }
 
 export function draftFor(item: Item): ColorDraft {
-  return { hex: item.colorHex ?? NO_COLOR, name: item.colorName, touched: false, patterned: Boolean(item.patterned), patternColors: item.patternColors ?? [] }
+  const suggested = item.colorHex ? suggestColorName(item.colorHex) : ''
+  return {
+    hex: item.colorHex ?? NO_COLOR,
+    name: item.colorName,
+    touched: false,
+    nameTyped: Boolean(item.colorName) && item.colorName !== suggested,
+    patterned: Boolean(item.patterned),
+    patternColors: item.patternColors ?? [],
+  }
+}
+
+/** A new main color: from the picker, the photo, or a typed name. A suggested name follows it; a typed one stays. */
+export function withMainColor(draft: ColorDraft, hex: string): Partial<ColorDraft> {
+  return { hex, touched: true, ...(draft.nameTyped ? {} : { name: suggestColorName(hex) }) }
+}
+
+/** A typed name. Clearing it hands naming back to the suggestions. */
+export function withName(name: string): Partial<ColorDraft> {
+  return { name, touched: true, nameTyped: name.trim() !== '' }
 }
 
 /** Adds a pattern color (the main color, to start from), unless the piece already has the most it can keep. */

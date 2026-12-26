@@ -1,10 +1,13 @@
 // Every piece laid out at once, to fix its main color and, for a patterned piece, up to three pattern colors. Only
 // the owner sees it. Each piece saves on its own, and nothing saves until its Save button is pressed.
-import { useState } from 'react'
+import { useRef, useState, type MouseEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Icon, RansomText, Sticker } from '../components/scrapbook'
-import { addPatternColor, colorBoardPatch, draftFor, MAX_PATTERN_COLORS, type ColorDraft } from '../lib/colorBoard'
-import { MAX_COLOR_NAME, suggestColorName } from '../lib/itemColor'
+import { addPatternColor, colorBoardPatch, draftFor, MAX_PATTERN_COLORS, withMainColor, withName, type ColorDraft } from '../lib/colorBoard'
+import { COLOR_NAMES, colorFromName } from '../lib/colorWords'
+import { MAX_COLOR_NAME } from '../lib/itemColor'
+import { photoPoint, sampleHex } from '../lib/photoColor'
+import { readCutoutPixels } from '../lib/readCutout'
 import { CATEGORIES, CATEGORY_LABELS, CATEGORY_NAMES, type Category, type Item } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'
 import { useToasts } from '../state/Toasts'
@@ -26,8 +29,8 @@ export default function Colors() {
         <Icon name="butterfly" className="title-icon" />
       </h1>
       <p className="notes-intro">
-        Fix any piece’s color here, and give a patterned piece up to {MAX_PATTERN_COLORS} pattern colors. Outfit roulette uses them for color theory. Each piece
-        saves on its own.
+        Fix any piece’s color here, and give a patterned piece up to {MAX_PATTERN_COLORS} pattern colors. Tap a piece’s photo to pick a color right off it,
+        or type a color’s name and fine-tune it from there. Outfit roulette uses them for color theory. Each piece saves on its own.
       </p>
       <div className="tabs" role="group" aria-label="Show">
         {(['all', ...CATEGORIES] as const).map((key) => (
@@ -46,7 +49,27 @@ export default function Colors() {
           ))}
         </ul>
       )}
+      {/* Suggestions for every color name box on the page. */}
+      <datalist id="color-words">
+        {COLOR_NAMES.map((word) => (
+          <option key={word} value={word} />
+        ))}
+      </datalist>
     </div>
+  )
+}
+
+/** Which color a tap on the photo fills: the main color, or a pattern color by its place. */
+type PickFor = 'main' | number
+
+function EyedropperIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" focusable="false">
+      <path
+        d="M19.4 3.6a2.6 2.6 0 0 0-3.7 0l-2.4 2.4-1-1-1.6 1.6 1 1-7 7c-.4.4-.6.8-.7 1.3L3.5 19l-.9.9 1.5 1.5.9-.9 3.1-.5c.5-.1.9-.3 1.3-.7l7-7 1 1 1.6-1.6-1-1 2.4-2.4a2.6 2.6 0 0 0 0-3.7Zm-11 12.6-2 .3.3-2 6.9-6.9 1.7 1.7-6.9 6.9Z"
+        fill="currentColor"
+      />
+    </svg>
   )
 }
 
@@ -56,11 +79,24 @@ function PieceColors({ item }: { item: Item }) {
   const [draft, setDraft] = useState<ColorDraft>(() => draftFor(item))
   const [saving, setSaving] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
+  const [pickFor, setPickForState] = useState<PickFor>('main')
+  const [pickNote, setPickNote] = useState('')
+  // Choosing another color to pick clears an old note about a missed tap.
+  const setPickFor = (target: PickFor) => {
+    setPickForState(target)
+    setPickNote('')
+  }
+  const pixels = useRef<Promise<ImageData> | null>(null)
   const name = item.name || CATEGORY_NAMES[item.category]
+  const photo = imageUrl(item.cutoutPath)
   const change = (next: Partial<ColorDraft>) => {
     setDraft((d) => ({ ...d, ...next }))
     setJustSaved(false)
   }
+  const setPatternColor = (i: number, hex: string) => change({ patternColors: draft.patternColors.map((c, j) => (j === i ? hex : c)) })
+  // The color a newly typed name means, offered as a button rather than set on every keystroke, so typing a name
+  // never throws away a color just picked off the photo. A saved name isn't offered: its color was already chosen.
+  const named = draft.nameTyped && draft.name.trim() !== item.colorName ? colorFromName(draft.name) : null
 
   let patch: ReturnType<typeof colorBoardPatch> = null
   let problem: string | null = null
@@ -68,6 +104,35 @@ function PieceColors({ item }: { item: Item }) {
     patch = colorBoardPatch(item, draft)
   } catch (e) {
     problem = (e as Error).message
+  }
+
+  const pick = async (e: MouseEvent<HTMLDivElement>) => {
+    // The tap has to land on the photo itself, not the space around the sticker.
+    const img = e.target
+    if (!(img instanceof HTMLImageElement)) return
+    // offsetX/Y are in the photo's own box, before the sticker's tilt, so the tilt doesn't throw the point off.
+    const point = photoPoint(e.nativeEvent.offsetX, e.nativeEvent.offsetY, img.clientWidth, img.clientHeight, img.naturalWidth, img.naturalHeight)
+    if (!photo) return
+    const seeThrough = 'That spot is see-through. Tap the piece itself.'
+    if (!point) {
+      setPickNote(seeThrough)
+      return
+    }
+    try {
+      pixels.current ??= readCutoutPixels(photo)
+      const read = await pixels.current
+      const hex = sampleHex(read.data, read.width, read.height, point.x, point.y, point.radius)
+      if (!hex) {
+        setPickNote(seeThrough)
+        return
+      }
+      setPickNote('')
+      if (pickFor === 'main') change(withMainColor(draft, hex))
+      else setPatternColor(pickFor, hex)
+    } catch (err) {
+      pixels.current = null
+      setPickNote((err as Error).message)
+    }
   }
 
   const save = async () => {
@@ -85,28 +150,59 @@ function PieceColors({ item }: { item: Item }) {
     }
   }
 
+  const pickButton = (target: PickFor, label: string) =>
+    photo && (
+      <button type="button" className="pick-from-photo" aria-pressed={pickFor === target} aria-label={`Pick ${label} from the photo`} onClick={() => setPickFor(target)}>
+        <EyedropperIcon />
+      </button>
+    )
+  const pickLabel = pickFor === 'main' ? 'the main color' : `pattern color ${pickFor + 1}`
+
   return (
     <li className="board-item color-piece">
+      {photo ? (
+        // Tapping the photo is the quick way; every color here can be set with its picker too.
+        <div className="color-photo" onClick={pick}>
+          <Sticker decorative item={{ ...item, colorHex: draft.hex }} src={photo} />
+        </div>
+      ) : (
+        <Sticker decorative item={{ ...item, colorHex: draft.hex }} />
+      )}
       <Link to={`/item/${item.id}`} className="color-piece-link">
-        <Sticker decorative item={{ ...item, colorHex: draft.hex }} src={imageUrl(item.cutoutPath)} />
         <h2 className="label-tape">{name}</h2>
       </Link>
+      {photo && (
+        <p className="pick-hint" role="status">
+          {pickNote || `Tap the photo for ${pickLabel}`}
+        </p>
+      )}
       <fieldset className="color-fields" disabled={saving}>
         <legend className="sr-only">{name}’s colors</legend>
         <div className="color-main">
-          <label>
-            <span className="sr-only">{name}’s main color</span>
-            <input
-              type="color"
-              value={draft.hex}
-              onChange={(e) => change({ hex: e.target.value, name: suggestColorName(e.target.value), touched: true })}
-            />
-          </label>
+          <span className="swatch-slot">
+            <label>
+              <span className="sr-only">{name}’s main color</span>
+              <input type="color" value={draft.hex} onChange={(e) => change(withMainColor(draft, e.target.value))} />
+            </label>
+            {pickButton('main', 'the main color')}
+          </span>
           <label>
             <span className="sr-only">{name}’s color name</span>
-            <input value={draft.name} maxLength={MAX_COLOR_NAME} placeholder="color name" onChange={(e) => change({ name: e.target.value, touched: true })} />
+            <input
+              value={draft.name}
+              maxLength={MAX_COLOR_NAME}
+              placeholder="color name"
+              list="color-words"
+              onChange={(e) => change(withName(e.target.value))}
+            />
           </label>
         </div>
+        {named && named !== draft.hex && (
+          <button type="button" className="use-named" onClick={() => change(withMainColor(draft, named))}>
+            <span className="use-named-swatch" style={{ background: named }} aria-hidden="true" />
+            Set to {draft.name.trim()}
+          </button>
+        )}
         <label className="toggle">
           <input type="checkbox" checked={draft.patterned} onChange={(e) => change({ patterned: e.target.checked })} />
           <span>Patterned</span>
@@ -114,25 +210,32 @@ function PieceColors({ item }: { item: Item }) {
         {draft.patterned && (
           <div className="pattern-colors" role="group" aria-label={`${name}’s pattern colors`}>
             {draft.patternColors.map((hex, i) => (
-              <span key={i} className="pattern-color">
-                <input
-                  type="color"
-                  value={hex}
-                  aria-label={`Pattern color ${i + 1}`}
-                  onChange={(e) => change({ patternColors: draft.patternColors.map((c, j) => (j === i ? e.target.value : c)) })}
-                />
+              <span key={i} className="pattern-color swatch-slot">
+                <input type="color" value={hex} aria-label={`Pattern color ${i + 1}`} onChange={(e) => setPatternColor(i, e.target.value)} />
                 <button
                   type="button"
                   className="pattern-remove"
                   aria-label={`Remove pattern color ${i + 1}`}
-                  onClick={() => change({ patternColors: draft.patternColors.filter((_, j) => j !== i) })}
+                  onClick={() => {
+                    change({ patternColors: draft.patternColors.filter((_, j) => j !== i) })
+                    if (pickFor !== 'main' && pickFor >= i) setPickFor(pickFor === i ? 'main' : pickFor - 1)
+                  }}
                 >
                   ×
                 </button>
+                {pickButton(i, `pattern color ${i + 1}`)}
               </span>
             ))}
             {draft.patternColors.length < MAX_PATTERN_COLORS && (
-              <button type="button" className="pattern-add" onClick={() => change({ patternColors: addPatternColor(draft.patternColors, draft.hex) })}>
+              <button
+                type="button"
+                className="pattern-add"
+                onClick={() => {
+                  change({ patternColors: addPatternColor(draft.patternColors, draft.hex) })
+                  // The new color is the one a photo tap fills next.
+                  if (photo) setPickFor(draft.patternColors.length)
+                }}
+              >
                 + color
               </button>
             )}
