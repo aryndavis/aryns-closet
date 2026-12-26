@@ -4,7 +4,7 @@ import { CATEGORIES, CATEGORY_LABELS, type Category } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'
 
 export default function Closet() {
-  const { items, links, imageUrl } = useCloset()
+  const { items, links, imageUrl, canEdit } = useCloset()
   const [params, setParams] = useSearchParams()
   const raw = params.get('show')
   const show: Category | 'all' = raw && (CATEGORIES as readonly string[]).includes(raw) ? (raw as Category) : 'all'
@@ -17,6 +17,12 @@ export default function Closet() {
         <RansomText text="MY CLOSET" />
         <Icon name="butterfly" className="title-icon" />
       </h1>
+
+      {canEdit && items.length > 0 && (
+        <p className="colors-link">
+          <Link to="/colors">Fix colors and pattern colors →</Link>
+        </p>
+      )}
 
       <div className="tabs" role="group" aria-label="Show">
         {(['all', ...CATEGORIES] as const).map((key) => {
