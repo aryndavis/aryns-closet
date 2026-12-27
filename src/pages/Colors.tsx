@@ -82,18 +82,22 @@ function PieceColors({ item }: { item: Item }) {
   const [pickFor, setPickForState] = useState<PickFor>('main')
   const [pickNote, setPickNote] = useState('')
   // Choosing another color to pick clears an old note about a missed tap.
+  // The same choice for a photo tap still loading the photo, so it fills the color chosen by the time it lands.
+  const pickForNow = useRef<PickFor>('main')
   const setPickFor = (target: PickFor) => {
+    pickForNow.current = target
     setPickForState(target)
     setPickNote('')
   }
   const pixels = useRef<Promise<ImageData> | null>(null)
   const name = item.name || CATEGORY_NAMES[item.category]
   const photo = imageUrl(item.cutoutPath)
-  const change = (next: Partial<ColorDraft>) => {
-    setDraft((d) => ({ ...d, ...next }))
+  // Changes are worked out from the latest draft, so one that lands later (a photo tap) can't undo edits made meanwhile.
+  const change = (next: Partial<ColorDraft> | ((d: ColorDraft) => Partial<ColorDraft>)) => {
+    setDraft((d) => ({ ...d, ...(typeof next === 'function' ? next(d) : next) }))
     setJustSaved(false)
   }
-  const setPatternColor = (i: number, hex: string) => change({ patternColors: draft.patternColors.map((c, j) => (j === i ? hex : c)) })
+  const setPatternColor = (i: number, hex: string) => change((d) => ({ patternColors: d.patternColors.map((c, j) => (j === i ? hex : c)) }))
   // The color a newly typed name means, offered as a button rather than set on every keystroke, so typing a name
   // never throws away a color just picked off the photo. A saved name isn't offered: its color was already chosen.
   const named = draft.nameTyped && draft.name.trim() !== item.colorName ? colorFromName(draft.name) : null
@@ -127,8 +131,9 @@ function PieceColors({ item }: { item: Item }) {
         return
       }
       setPickNote('')
-      if (pickFor === 'main') change(withMainColor(draft, hex))
-      else setPatternColor(pickFor, hex)
+      const target = pickForNow.current
+      if (target === 'main') change((d) => withMainColor(d, hex))
+      else setPatternColor(target, hex)
     } catch (err) {
       pixels.current = null
       setPickNote((err as Error).message)

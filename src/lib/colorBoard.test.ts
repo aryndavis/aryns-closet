@@ -19,9 +19,9 @@ const item = (over: Partial<Item> = {}): Item => ({
 
 describe('the Colors page', () => {
   it('starts each piece from what it has, and a piece with no color from a gray that isn’t saved', () => {
-    expect(draftFor(item())).toEqual({ hex: '#1f2a44', name: 'navy', touched: false, nameTyped: false, patterned: true, patternColors: ['#1f2a44', '#ffffff'] })
+    expect(draftFor(item())).toEqual({ hex: '#1f2a44', name: 'navy', touched: false, hexChosen: true, nameTyped: false, patterned: true, patternColors: ['#1f2a44', '#ffffff'] })
     const blank = item({ colorHex: null, colorName: '', patterned: null, patternColors: undefined })
-    expect(draftFor(blank)).toEqual({ hex: NO_COLOR, name: '', touched: false, nameTyped: false, patterned: false, patternColors: [] })
+    expect(draftFor(blank)).toEqual({ hex: NO_COLOR, name: '', touched: false, hexChosen: false, nameTyped: false, patterned: false, patternColors: [] })
     expect(colorBoardPatch(blank, draftFor(blank))).toBeNull()
   })
 
@@ -64,13 +64,27 @@ describe('the Colors page', () => {
 
   it('renames a piece with the suggestion when its color changes, until a name is typed', () => {
     const suggested = draftFor(item())
-    expect(withMainColor(suggested, '#c0392b')).toEqual({ hex: '#c0392b', touched: true, name: 'red' })
+    expect(withMainColor(suggested, '#c0392b')).toEqual({ hex: '#c0392b', touched: true, hexChosen: true, name: 'red' })
     const typed = { ...suggested, ...withName('butter yellow') }
     expect(typed.nameTyped).toBe(true)
-    expect(withMainColor(typed, '#f2dc8a')).toEqual({ hex: '#f2dc8a', touched: true })
+    expect(withMainColor(typed, '#f2dc8a')).toEqual({ hex: '#f2dc8a', touched: true, hexChosen: true })
     // Clearing the name hands it back to the suggestions.
     const cleared = { ...typed, ...withName('  ') }
     expect(cleared.nameTyped).toBe(false)
     expect(withMainColor(cleared, '#19234b').name).toBe('navy')
+  })
+
+  it('never saves the gray stand-in as a piece’s color', () => {
+    const blank = item({ colorHex: null, colorName: '' })
+    const start = draftFor(blank)
+    // A name that is a color gives the piece that color.
+    expect(colorBoardPatch(blank, { ...start, ...withName('red') })).toMatchObject({ colorHex: '#c81e28', colorName: 'red' })
+    // A name that isn't a color needs a color picked too.
+    expect(() => colorBoardPatch(blank, { ...start, ...withName('my fave') })).toThrow('Pick a color for it too')
+    // Typing a name and clearing it again leaves nothing to save.
+    expect(colorBoardPatch(blank, { ...start, ...withName('') })).toBeNull()
+    // A picked color saves with the typed name.
+    const picked = { ...start, ...withName('my fave') }
+    expect(colorBoardPatch(blank, { ...picked, ...withMainColor(picked, '#5a3e8c') })).toMatchObject({ colorHex: '#5a3e8c', colorName: 'my fave' })
   })
 })
