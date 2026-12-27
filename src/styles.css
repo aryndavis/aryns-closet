@@ -941,6 +941,185 @@ textarea:focus-visible {
   border-radius: 50%;
 }
 
+/* ---------- Colors (owner only): every piece's colors, laid out to fix at once ---------- */
+
+.colors-link {
+  margin: 0 0 18px;
+  font-weight: 600;
+}
+
+/* Whole words wrap on a phone, not letters. */
+.colors-page .page-title {
+  flex-wrap: wrap;
+}
+
+.color-board {
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  align-items: start;
+}
+
+.color-piece {
+  align-content: start;
+}
+
+.color-piece-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The photo is an eyedropper: tap a spot to pick its color. */
+.color-photo {
+  display: grid;
+  place-items: center;
+}
+
+.color-photo img {
+  cursor: crosshair;
+}
+
+/* Holds still under the pointer, so the spot tapped is the spot aimed at. */
+.color-piece:hover .sticker {
+  scale: none;
+}
+
+.pick-hint {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.8rem;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0.8;
+}
+
+.swatch-slot {
+  position: relative;
+}
+
+/* Which color the next photo tap fills, on the swatch's lower-left corner. Pink when it's the one. */
+.pick-from-photo {
+  position: absolute;
+  bottom: -8px;
+  left: -8px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.pick-from-photo[aria-pressed='true'] {
+  background: var(--hot-deep);
+  color: var(--white);
+}
+
+.use-named {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  font: 600 13px var(--round);
+  cursor: pointer;
+}
+
+.use-named-swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+}
+
+.color-piece .label-tape {
+  margin: 0;
+}
+
+.color-fields {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.color-main {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+}
+
+.color-main input:not([type='color']) {
+  width: 100%;
+  min-width: 0;
+}
+
+.color-fields input[type='color'] {
+  width: 48px;
+  height: 36px;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.pattern-colors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px 10px;
+  padding: 4px 0;
+}
+
+.pattern-color {
+  position: relative;
+}
+
+/* The little × that takes a pattern color off, on the swatch's corner. */
+.pattern-remove {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink);
+  font: 700 14px/1 var(--round);
+  cursor: pointer;
+}
+
+.pattern-add {
+  height: 36px;
+  padding: 0 10px;
+  border: 2px dashed var(--ink);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 14px var(--round);
+  cursor: pointer;
+}
+
+.color-piece .form-error {
+  margin: 0;
+}
+
+.color-board .soft-button[aria-disabled='true'] {
+  background: transparent;
+  cursor: default;
+}
+
 /* ---------- Shuffle ---------- */
 
 .shuffle-controls {
@@ -1891,64 +2070,4 @@ main,
   .eng-card {
     transition: none;
   }
-}
-
-/* ---------- Pattern check ---------- */
-
-.check-link {
-  margin: 0 0 18px;
-  font-weight: 600;
-}
-
-.check-progress {
-  font: 1.05rem var(--type);
-}
-
-.check-bar {
-  width: min(420px, 100%);
-  height: 18px;
-  accent-color: var(--hot);
-}
-
-.check-board {
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-}
-
-/* Whole words wrap on a phone, not letters. */
-.check-patterns .page-title {
-  flex-wrap: wrap;
-}
-
-.check-board .board-item {
-  grid-template-rows: 1fr;
-  align-items: center;
-}
-
-.check-board .label-tape {
-  margin: 0;
-}
-
-.check-found {
-  margin: 0;
-  font: 0.95rem var(--type);
-}
-
-.check-found .dot {
-  display: inline-block;
-  margin-left: 5px;
-}
-
-.check-choice {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 14px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.check-board .soft-button[aria-disabled='true'] {
-  background: transparent;
-  cursor: default;
 }

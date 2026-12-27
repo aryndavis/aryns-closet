@@ -1,12 +1,10 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { Icon, Paper, RansomText, Sticker } from '../components/scrapbook'
-import { uncheckedPieces } from '../lib/patternReview'
 import { CATEGORIES, CATEGORY_LABELS, type Category } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'
 
 export default function Closet() {
   const { items, links, imageUrl, canEdit } = useCloset()
-  const unchecked = canEdit ? uncheckedPieces(items).length : 0
   const [params, setParams] = useSearchParams()
   const raw = params.get('show')
   const show: Category | 'all' = raw && (CATEGORIES as readonly string[]).includes(raw) ? (raw as Category) : 'all'
@@ -19,6 +17,12 @@ export default function Closet() {
         <RansomText text="MY CLOSET" />
         <Icon name="butterfly" className="title-icon" />
       </h1>
+
+      {canEdit && items.length > 0 && (
+        <p className="colors-link">
+          <Link to="/colors">Fix colors and pattern colors →</Link>
+        </p>
+      )}
 
       <div className="tabs" role="group" aria-label="Show">
         {(['all', ...CATEGORIES] as const).map((key) => {
@@ -36,14 +40,6 @@ export default function Closet() {
           )
         })}
       </div>
-
-      {unchecked > 0 && (
-        <p className="check-link">
-          <Link to="/check-patterns">
-            Check {unchecked} {unchecked === 1 ? 'piece' : 'pieces'} for patterns →
-          </Link>
-        </p>
-      )}
 
       {shown.length === 0 ? (
         <Paper kind="sticky" tone="yellow" label="nothing here yet" className="narrow">
