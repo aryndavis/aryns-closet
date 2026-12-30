@@ -167,6 +167,7 @@ export function fakeSupabase(
           for (const path of paths) files.delete(path)
           return { data: [], error: null }
         },
+        download: async (path: string) => (files.has(path) ? { data: files.get(path)!, error: null } : { data: null, error: { message: 'Object not found' } }),
         createSignedUrls: async (paths: string[]) => ({
           data: paths.map((path) => (files.has(path) ? { path, signedUrl: `https://signed.example/${path}`, error: null } : { path, signedUrl: '', error: 'Object not found' })),
           error: null,

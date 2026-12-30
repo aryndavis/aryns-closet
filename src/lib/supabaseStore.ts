@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { newId } from './ids'
+import { isSmallPath, shrinkImage, smallPath } from './smallImages'
 import type { ClosetStore, Item, Outfit, OutfitItem } from './types'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -71,7 +72,8 @@ async function selectAll<Row>(client: SupabaseClient, table: string, columns: st
   }
 }
 
-export function supabaseStore(client: SupabaseClient): ClosetStore {
+/** `shrink` makes a photo's small copy (see smallImages.ts); tests pass a stand-in, since there's no canvas there. */
+export function supabaseStore(client: SupabaseClient, { shrink = shrinkImage }: { shrink?: typeof shrinkImage } = {}): ClosetStore {
   const userId = async () => {
     const { data } = await client.auth.getSession()
     if (!data.session) throw new Error('Please sign in again.')
@@ -81,6 +83,28 @@ export function supabaseStore(client: SupabaseClient): ClosetStore {
   const upload = async (path: string, blob: Blob) => {
     const { error } = await client.storage.from(BUCKET).upload(path, blob, { contentType: blob.type, upsert: false })
     fail(error)
+  }
+
+  /** Uploads a small copy of the image stored at `path`. A missing small copy only means the full photo shows. */
+  const saveSmall = async (path: string, blob: Blob) => {
+    try {
+      await upload(smallPath(path), await shrink(blob, path))
+      return true
+    } catch {
+      return false
+    }
+  }
+  const withSmall = (paths: string[]) => paths.flatMap((path) => [path, smallPath(path)])
+
+  /** Which of these paths have a stored file, checked by asking for links (missing files come back without one). */
+  const existing = async (paths: string[]) => {
+    const found = new Set<string>()
+    for (let i = 0; i < paths.length; i += 100) {
+      const { data, error } = await client.storage.from(BUCKET).createSignedUrls(paths.slice(i, i + 100), 60)
+      fail(error)
+      for (const entry of data ?? []) if (entry.path && entry.signedUrl) found.add(entry.path)
+    }
+    return found
   }
 
   return {
@@ -152,6 +176,13 @@ export function supabaseStore(client: SupabaseClient): ClosetStore {
         const linkRows = [...items.map((i) => i.id), ...input.existingItemIds].map((itemId) => ({ outfit_id: outfitId, item_id: itemId }))
         if (linkRows.length) fail((await client.from('outfit_items').insert(linkRows)).error)
 
+        // The outfit is saved. Small copies come last, so a failed save never leaves one behind.
+        await saveSmall(photoPath, input.photo)
+        for (const [i, item] of input.newItems.entries()) {
+          const path = itemRows[i].cutout_path
+          if (path && item.cutout) await saveSmall(path, item.cutout)
+        }
+
         return { outfit: fromOutfit(outfit.data as unknown as OutfitRow), items, links: linkRows.map(fromLink) }
       } catch (error) {
         // Don't leave orphaned photos behind if saving fails partway. Deleting the outfit cascades to its links.
@@ -170,7 +201,7 @@ export function supabaseStore(client: SupabaseClient): ClosetStore {
 
     async deleteOutfit(outfit) {
       fail((await client.from('outfits').delete().eq('id', outfit.id)).error)
-      await client.storage.from(BUCKET).remove([outfit.photoPath])
+      await client.storage.from(BUCKET).remove(withSmall([outfit.photoPath]))
     },
 
     async updateItem(id, patch) {
@@ -186,14 +217,29 @@ export function supabaseStore(client: SupabaseClient): ClosetStore {
 
     async deleteItem(item) {
       fail((await client.from('items').delete().eq('id', item.id)).error)
-      if (item.cutoutPath) await client.storage.from(BUCKET).remove([item.cutoutPath])
+      if (item.cutoutPath) await client.storage.from(BUCKET).remove(withSmall([item.cutoutPath]))
     },
 
     async removeCutout(item) {
       const { data, error } = await client.from('items').update({ cutout_path: null }).eq('id', item.id).select(itemColumns).single()
       fail(error)
-      if (item.cutoutPath) await client.storage.from(BUCKET).remove([item.cutoutPath])
+      if (item.cutoutPath) await client.storage.from(BUCKET).remove(withSmall([item.cutoutPath]))
       return fromItem(data as unknown as ItemRow)
+    },
+
+    async makeSmallCopies(paths, onProgress) {
+      const originals = [...new Set(paths.filter((path) => !isSmallPath(path)))]
+      const have = await existing(originals.map(smallPath))
+      const missing = originals.filter((path) => !have.has(smallPath(path)))
+      let made = 0
+      let failed = 0
+      for (const path of missing) {
+        const { data, error } = await client.storage.from(BUCKET).download(path)
+        if (!error && data && (await saveSmall(path, data))) made++
+        else failed++
+        onProgress?.(made + failed, missing.length)
+      }
+      return { made, failed, alreadyHad: originals.length - missing.length }
     },
   }
 }

@@ -36,6 +36,9 @@ export default function Lookbook() {
     months.set(key, [...(months.get(key) ?? []), outfit])
   }
 
+  // The top row of the newest spread is on screen as the page opens, so those photos load first.
+  const firstRow = new Set([...months.values()][0]?.slice(0, 3).map((o) => o.id))
+
   return (
     <div className="lookbook">
       <h1 className="sr-only">Lookbook</h1>
@@ -56,7 +59,8 @@ export default function Lookbook() {
                 <li key={outfit.id}>
                   <Link to={`/outfit/${outfit.id}`} className="spread-link">
                     <Polaroid
-                      src={imageUrl(outfit.photoPath)}
+                      src={imageUrl(outfit.photoPath, 'small')}
+                      priority={firstRow.has(outfit.id)}
                       alt={`Outfit worn ${formatDate(outfit.wornOn)}${outfit.caption ? `: ${outfit.caption}` : ''}`}
                       seed={outfit.id}
                       caption={
@@ -69,7 +73,7 @@ export default function Lookbook() {
                       {pieces.length > 0 && (
                         <span className="peek-stickers" aria-hidden="true">
                           {pieces.slice(0, 3).map((item) => (
-                            <Sticker key={item.id} item={item} src={imageUrl(item.cutoutPath)} size="sm" />
+                            <Sticker key={item.id} item={item} src={imageUrl(item.cutoutPath, 'small')} size="sm" />
                           ))}
                         </span>
                       )}

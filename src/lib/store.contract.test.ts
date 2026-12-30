@@ -263,3 +263,78 @@ describe('demo store: damaged browser data', () => {
     expect(await store.load()).toEqual({ outfits: [], items: [], links: [] })
   })
 })
+
+describe('Supabase store: small copies', () => {
+  // There's no canvas in tests, so a stand-in "shrinks" a photo by tagging it.
+  const shrink = async (blob: Blob) => new Blob(['small:', blob], { type: blob.type })
+  const setup = () => {
+    const fake = fakeSupabase({ userId: OWNER, cascades })
+    return { fake, store: supabaseStore(fake.client, { shrink }) }
+  }
+  const small = (path: string) => (path.endsWith('.png') ? path.replace(/\.png$/, '.small.webp') : path.replace(/\.jpg$/, '.small.jpg'))
+
+  it('saves a small copy of the outfit photo and of each cutout', async () => {
+    const { fake, store } = setup()
+    const { outfit, items } = await store.saveOutfit(outfitInput())
+    const cutout = items[0].cutoutPath!
+    expect([...fake.files.keys()].sort()).toEqual([outfit.photoPath, small(outfit.photoPath), cutout, small(cutout)].sort())
+    expect(await fake.files.get(small(outfit.photoPath))!.text()).toBe('small:photo')
+  })
+
+  it('still saves the outfit when a small copy fails', async () => {
+    const { fake, store } = setup()
+    // Uploads go photo, cutout, then the small copies: fail the first small copy.
+    fake.failNext('storage', 'upload', { after: 2 })
+    const { outfit } = await store.saveOutfit(outfitInput())
+    expect((await store.load()).outfits.map((o) => o.id)).toEqual([outfit.id])
+    expect(fake.files.has(outfit.photoPath)).toBe(true)
+    expect(fake.files.has(small(outfit.photoPath))).toBe(false)
+  })
+
+  it('deletes the small copies with their originals', async () => {
+    const { fake, store } = setup()
+    const { outfit, items } = await store.saveOutfit(outfitInput())
+    await store.removeCutout(items[0])
+    await store.deleteOutfit(outfit)
+    expect(fake.files.size).toBe(0)
+  })
+
+  it('deletes a piece’s small copy with the piece', async () => {
+    const { fake, store } = setup()
+    const { outfit, items } = await store.saveOutfit(outfitInput())
+    await store.deleteItem(items[0])
+    expect([...fake.files.keys()].sort()).toEqual([outfit.photoPath, small(outfit.photoPath)].sort())
+  })
+
+  it('makes the missing small copies of older photos, and skips ones that have them', async () => {
+    const { fake, store } = setup()
+    // Two older photos with no small copies, and one that already has one.
+    fake.files.set('u/outfits/old1.jpg', new Blob(['one'], { type: 'image/jpeg' }))
+    fake.files.set('u/items/old2.png', new Blob(['two'], { type: 'image/png' }))
+    fake.files.set('u/outfits/new.jpg', new Blob(['three'], { type: 'image/jpeg' }))
+    fake.files.set('u/outfits/new.small.jpg', new Blob(['already'], { type: 'image/jpeg' }))
+    const progress: string[] = []
+
+    const result = await store.makeSmallCopies(['u/outfits/old1.jpg', 'u/items/old2.png', 'u/outfits/new.jpg'], (done, total) => progress.push(`${done}/${total}`))
+
+    expect(result).toEqual({ made: 2, failed: 0, alreadyHad: 1 })
+    expect(progress).toEqual(['1/2', '2/2'])
+    expect(await fake.files.get('u/outfits/old1.small.jpg')!.text()).toBe('small:one')
+    expect(await fake.files.get('u/items/old2.small.webp')!.text()).toBe('small:two')
+    expect(await fake.files.get('u/outfits/new.small.jpg')!.text()).toBe('already')
+  })
+
+  it('counts a photo it could not copy, and carries on with the rest', async () => {
+    const { fake, store } = setup()
+    fake.files.set('u/outfits/a.jpg', new Blob(['a'], { type: 'image/jpeg' }))
+    fake.files.set('u/outfits/b.jpg', new Blob(['b'], { type: 'image/jpeg' }))
+    fake.failNext('storage', 'upload')
+
+    const result = await store.makeSmallCopies(['u/outfits/a.jpg', 'u/outfits/b.jpg', 'u/outfits/gone.jpg'])
+
+    // a.jpg's upload fails, gone.jpg isn't there to download, b.jpg works.
+    expect(result).toEqual({ made: 1, failed: 2, alreadyHad: 0 })
+    expect(fake.files.has('u/outfits/b.small.jpg')).toBe(true)
+  })
+})
+

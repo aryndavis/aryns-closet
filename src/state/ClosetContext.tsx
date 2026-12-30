@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { demoStore } from '../lib/demoStore'
 import { supabase, supabaseStore, URL_LIFETIME } from '../lib/supabaseStore'
 import type { Item, ItemPatch, Outfit, OutfitItem, OutfitPatch, SaveOutfitInput } from '../lib/types'
-import { closetReducer, emptyCloset, imagePaths } from './closetData'
+import { pickImageUrl } from '../lib/smallImages'
+import { closetReducer, emptyCloset, imagePaths, pathsToSign } from './closetData'
 import { useAuthSession } from './useAuthSession'
 
 // 'signed-out' only happens when the public view isn't set up (supabase/public-view.sql not run yet):
@@ -19,8 +20,11 @@ interface ClosetValue {
   outfits: Outfit[]
   items: Item[]
   links: OutfitItem[]
-  /** Viewable URL for a stored image path (signed URL or blob URL). */
-  imageUrl: (path: string | null) => string | undefined
+  /**
+   * Viewable URL for a stored image path (signed URL or blob URL). Pass `small` where the photo shows small (grids,
+   * stickers): it gets the small copy when there is one.
+   */
+  imageUrl: (path: string | null, small?: 'small') => string | undefined
   itemsInOutfit: (outfitId: string) => Item[]
   outfitsWithItem: (itemId: string) => Outfit[]
   reload: () => void
@@ -32,6 +36,8 @@ interface ClosetValue {
   updateItem: (id: string, patch: ItemPatch) => Promise<void>
   deleteItem: (item: Item) => Promise<void>
   removeCutout: (item: Item) => Promise<void>
+  /** Owner only, temporary: makes small copies of photos saved before small copies existed, then shows them. */
+  makeSmallCopies: (onProgress: (done: number, total: number) => void) => Promise<{ made: number; failed: number; alreadyHad: number }>
 }
 
 const ClosetContext = createContext<ClosetValue | null>(null)
@@ -71,7 +77,7 @@ export function ClosetProvider({ children }: { children: ReactNode }) {
       const run = ++loadRun.current
       ;(async () => {
         const data = await store.load()
-        const signed = await store.imageUrls(imagePaths(data))
+        const signed = await store.imageUrls(pathsToSign(data))
         if (run !== loadRun.current) return
         dispatch({ type: 'loaded', data, urls: signed })
         linksMadeAt.current = Date.now()
@@ -105,7 +111,7 @@ export function ClosetProvider({ children }: { children: ReactNode }) {
       if (document.hidden || Date.now() - linksMadeAt.current < RENEW_LINKS_AFTER_MS) return
       const run = loadRun.current
       linksMadeAt.current = Date.now()
-      store.imageUrls(imagePaths({ outfits, items })).then(
+      store.imageUrls(pathsToSign({ outfits, items })).then(
         (signed) => {
           if (run === loadRun.current) dispatch({ type: 'urls-renewed', urls: signed })
         },
@@ -139,7 +145,7 @@ export function ClosetProvider({ children }: { children: ReactNode }) {
     outfits,
     items,
     links,
-    imageUrl: (path) => (path ? urls.get(path) : undefined),
+    imageUrl: (path, small) => pickImageUrl(urls, path, small === 'small'),
     itemsInOutfit: (outfitId) => {
       const ids = new Set(links.filter((l) => l.outfitId === outfitId).map((l) => l.itemId))
       return items.filter((i) => ids.has(i.id))
@@ -166,7 +172,7 @@ export function ClosetProvider({ children }: { children: ReactNode }) {
     async saveOutfit(input) {
       const saving = (async () => {
         const saved = await store.saveOutfit(input)
-        return { saved, signed: await store.imageUrls(imagePaths({ outfits: [saved.outfit], items: saved.items })) }
+        return { saved, signed: await store.imageUrls(pathsToSign({ outfits: [saved.outfit], items: saved.items })) }
       })()
       const { saved } = await commit(saving, ({ saved, signed }) => dispatch({ type: 'outfit-saved', ...saved, urls: signed }))
       return saved.outfit
@@ -185,6 +191,12 @@ export function ClosetProvider({ children }: { children: ReactNode }) {
     },
     async removeCutout(item) {
       await commit(store.removeCutout(item), (updated) => dispatch({ type: 'item-updated', item: updated }))
+    },
+    async makeSmallCopies(onProgress) {
+      const result = await store.makeSmallCopies(imagePaths({ outfits, items }), onProgress)
+      const signed = await store.imageUrls(pathsToSign({ outfits, items }))
+      dispatch({ type: 'urls-renewed', urls: signed })
+      return result
     },
   }
 

@@ -39,8 +39,24 @@ export default defineConfig(({ mode }) => {
     apply: 'build',
     generateBundle() {
       const lines = Object.entries({ ...securityHeaders, 'Strict-Transport-Security': 'max-age=31536000' }).map(([k, v]) => `  ${k}: ${v}`)
-      this.emitFile({ type: 'asset', fileName: '_headers', source: `/*\n${lines.join('\n')}\n` })
+      // Files in /assets have a content hash in their names, so a browser can keep them for a year.
+      const cache = '/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n'
+      this.emitFile({ type: 'asset', fileName: '_headers', source: `/*\n${lines.join('\n')}\n${cache}` })
     },
+  }
+
+  // Speed: open the connections to Supabase while the app's code is still downloading. The closet's data (a CORS
+  // request) and its photos (plain image loads) use separate connections, so open one of each.
+  const preconnect: Plugin = {
+    name: 'preconnect-supabase',
+    apply: 'build',
+    transformIndexHtml: () =>
+      supabaseOrigin
+        ? [
+            { tag: 'link', attrs: { rel: 'preconnect', href: supabaseOrigin, crossorigin: '' }, injectTo: 'head' },
+            { tag: 'link', attrs: { rel: 'preconnect', href: supabaseOrigin }, injectTo: 'head' },
+          ]
+        : [],
   }
 
   const devHeaders = {
@@ -52,7 +68,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [react(), headersFile],
+    plugins: [react(), headersFile, preconnect],
     resolve: {
       // Use ONNX Runtime's WebAssembly-only build instead of the WebGPU one: its runtime file is 14 MB
       // instead of 28 MB (over Cloudflare Pages' 25 MiB limit), and it loads that file from public/ort/
