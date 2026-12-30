@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /signin
+Disallow: /add
+Disallow: /colors
+
+Sitemap: https://closet.arynlynn.com/sitemap.xml

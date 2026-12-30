@@ -30,7 +30,6 @@ export default defineConfig(({ mode }) => {
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
     'X-Frame-Options': 'DENY',
     'Cross-Origin-Opener-Policy': 'same-origin',
-    'X-Robots-Tag': 'noindex',
   }
 
   // Writes dist/_headers so hosts like Cloudflare Pages and Netlify send the same headers in production.
