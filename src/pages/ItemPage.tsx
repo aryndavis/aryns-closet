@@ -249,7 +249,7 @@ export default function ItemPage() {
             {worn.map((outfit) => (
               <li key={outfit.id}>
                 <Link to={`/outfit/${outfit.id}`}>
-                  <Polaroid src={imageUrl(outfit.photoPath)} alt={`Outfit worn ${formatDate(outfit.wornOn)}`} seed={outfit.id} caption={formatDate(outfit.wornOn)} />
+                  <Polaroid src={imageUrl(outfit.photoPath, 'small')} alt={`Outfit worn ${formatDate(outfit.wornOn)}`} seed={outfit.id} caption={formatDate(outfit.wornOn)} />
                 </Link>
               </li>
             ))}

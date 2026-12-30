@@ -94,4 +94,9 @@ export interface ClosetStore {
   deleteItem(item: Item): Promise<void>
   /** Deletes a piece's cutout (say, the scanner made a mess of it); the piece then shows as a color swatch. */
   removeCutout(item: Item): Promise<Item>
+  /**
+   * Makes the missing small copies of these stored images (see smallImages.ts), for photos saved before small copies
+   * existed. Reports progress as (done, total). The demo store keeps no small copies, so it makes none.
+   */
+  makeSmallCopies(paths: string[], onProgress?: (done: number, total: number) => void): Promise<{ made: number; failed: number; alreadyHad: number }>
 }

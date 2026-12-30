@@ -177,7 +177,7 @@ export default function Shuffle() {
                 <div className="reel">
                   {item ? (
                     <Link to={`/item/${item.id}`} className="reel-item">
-                      <Sticker decorative item={item} src={imageUrl(item.cutoutPath)} />
+                      <Sticker decorative item={item} src={imageUrl(item.cutoutPath, 'small')} />
                       <span>{item.name || CATEGORY_NAMES[item.category]}</span>
                     </Link>
                   ) : (

@@ -146,5 +146,10 @@ export function demoStore(): ClosetStore {
       if (item.cutoutPath) await removeBlob(item.cutoutPath)
       return updated
     },
+
+    // Demo photos live in this browser already, so there's nothing to download and no small copies to make.
+    async makeSmallCopies(paths) {
+      return { made: 0, failed: 0, alreadyHad: paths.length }
+    },
   }
 }

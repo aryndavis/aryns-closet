@@ -1,3 +1,4 @@
+import { smallPath } from '../lib/smallImages'
 import type { ClosetData, Item, Outfit, OutfitItem } from '../lib/types'
 
 /** Everything the app shows: the closet itself plus a viewable URL for each stored image path. */
@@ -52,3 +53,6 @@ export const imagePaths = (data: Pick<ClosetData, 'outfits' | 'items'>) => [
   ...data.outfits.map((o) => o.photoPath),
   ...data.items.flatMap((i) => (i.cutoutPath ? [i.cutoutPath] : [])),
 ]
+
+/** The images to ask for links to: each one, plus its small copy when there is one (see smallImages.ts). */
+export const pathsToSign = (data: Pick<ClosetData, 'outfits' | 'items'>) => imagePaths(data).flatMap((path) => [path, smallPath(path)])
