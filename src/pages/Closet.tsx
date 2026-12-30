@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { Icon, Paper, RansomText, Sticker } from '../components/scrapbook'
+import { SmallCopiesButton } from '../components/temp/SmallCopiesButton'
 import { CATEGORIES, CATEGORY_LABELS, type Category } from '../lib/types'
 import { useCloset } from '../state/ClosetContext'
 
@@ -23,6 +24,7 @@ export default function Closet() {
           <Link to="/colors">Fix colors and pattern colors →</Link>
         </p>
       )}
+      <SmallCopiesButton />
 
       <div className="tabs" role="group" aria-label="Show">
         {(['all', ...CATEGORIES] as const).map((key) => {
